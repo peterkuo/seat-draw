@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "draft",
+  "status": "confirmed",
   "device": "general",
   "checkedVersion": "v001",
   "sources": [
@@ -9,17 +9,27 @@
       "kind": "approved",
       "source": "webapp-kit/design.md",
       "section": "適用範圍與裝置優先順序",
-      "scope": "一般全裝置工具的共同起點",
-      "reason": "依實際用途確認輸入與支援範圍",
+      "scope": "全裝置通用工具（手機、平板、桌機瀏覽器、離線單檔與 A4 列印）",
+      "reason": "支援教師桌機編排與 A4 列印座位表，以及現場手機抽籤與視角翻轉",
       "version": "R219 r3"
+    },
+    {
+      "id": "seat-draw-spec",
+      "kind": "approved",
+      "source": "docs/KNOWLEDGE.md",
+      "section": "真人定案摘要與代號",
+      "scope": "列×欄座位網格、點擊鎖定人員／走道停用、講台上下 180 度視角翻轉、相鄰避開規則與 A4 乾淨列印／CSV 匯出",
+      "reason": "依雙人會診定案補齊教室、考場與活動排座場景",
+      "version": "v001"
     }
   ],
   "tasks": [
     {
-      "id": "main",
-      "name": "完成一次主要操作",
+      "id": "draw-and-edit-seating-grid",
+      "name": "依列數×欄數隨機分配座位，點擊格位鎖定指定人或標記走道，並一鍵翻轉學生／教師講台視角",
       "sources": [
-        "devices"
+        "devices",
+        "seat-draw-spec"
       ],
       "environments": [
         {
@@ -36,10 +46,10 @@
             "sample": [390, 844],
             "max": [1024, 1366]
           },
-          "dpr": [1],
-          "minimum": "可觸控並讀到結果",
-          "fallback": "保留可讀內容及可用操作",
-          "reason": "行動直向操作"
+          "dpr": [1, 3],
+          "minimum": "首屏可見視角切換、講台與座位表網格及隨機排座主按鈕；多欄網格於框內平滑捲動零整頁水平溢位",
+          "fallback": "人數多於可用座位時明確列出未入座候補名單，絕不靜默漏人",
+          "reason": "教室與活動現場手機即時抽座位"
         },
         {
           "id": "landscape",
@@ -56,9 +66,9 @@
             "max": [1366, 1024]
           },
           "dpr": [1],
-          "minimum": "可觸控並讀到結果",
-          "fallback": "保留可讀內容及可用操作",
-          "reason": "旋轉後仍可完成操作"
+          "minimum": "橫向緊湊雙欄首屏同時呈現座位圖與隨機排座主按鈕且不裁切",
+          "fallback": "維持右側列欄步進器與名單編輯區可捲動觸達",
+          "reason": "平板橫放投影教室座位表"
         },
         {
           "id": "desktop",
@@ -76,9 +86,58 @@
             "max": [1920, 1080]
           },
           "dpr": [1],
-          "minimum": "可用滑鼠或鍵盤操作",
-          "fallback": "保留可讀內容及可用操作",
-          "reason": "桌面與分割視窗"
+          "minimum": "左右雙欄一屏同時調整列欄與避開條件、點擊座位鎖定／設走道並以空白鍵重抽",
+          "fallback": "窄視窗自動切換單欄零水平溢位",
+          "reason": "導師與主辦人桌面排座與投影開獎"
+        }
+      ]
+    },
+    {
+      "id": "print-and-export-seating-chart",
+      "name": "以 A4 乾淨列印座位表（R202），或依當前視角複製文字矩陣與匯出 CSV",
+      "sources": [
+        "devices",
+        "seat-draw-spec"
+      ],
+      "environments": [
+        {
+          "id": "phone",
+          "level": "primary",
+          "mobile": true,
+          "inputs": [
+            "touch"
+          ],
+          "hardware": [],
+          "orientation": "portrait",
+          "css": {
+            "min": [360, 740],
+            "sample": [390, 844],
+            "max": [1024, 1366]
+          },
+          "dpr": [1, 3],
+          "minimum": "一鍵複製當前視角文字座位表或匯出 CSV，名單無效時停用匯出防殘留舊表",
+          "fallback": "自動複製受阻時退回手動複製框，清空名單可一鍵復原（含走道與釘選狀態）",
+          "reason": "行動端傳送座位表至班級群組"
+        },
+        {
+          "id": "desktop",
+          "level": "primary",
+          "mobile": false,
+          "inputs": [
+            "mouse",
+            "keyboard"
+          ],
+          "hardware": [],
+          "orientation": "any",
+          "css": {
+            "min": [640, 480],
+            "sample": [1280, 800],
+            "max": [1920, 1080]
+          },
+          "dpr": [1],
+          "minimum": "A4 列印自動隱藏頂列與設定側欄、單欄全寬輸出清晰講台與座位格線；CSV 具 UTF-8 BOM 與公式防護",
+          "fallback": "離線單檔 HTML 完整具備排座、視角翻轉、列印與匯出能力",
+          "reason": "列印張貼公告欄與教師點名夾"
         }
       ]
     }
