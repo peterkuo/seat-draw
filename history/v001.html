@@ -1,0 +1,3733 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta name="robots" content="noindex">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; base-uri 'none'; form-action 'none'">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="author" content="TaiOne">
+  <meta name="theme-color" content="#f3f1ea">
+  <meta name="apple-mobile-web-app-title" content="Seat Draw">
+  <meta name="description" content="Seat Draw — offline random classroom &amp; event seating chart generator with aisle/pinned seats, podium perspective flip, keep-apart rules, and clean A4 print.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Seat Draw">
+  <meta property="og:description" content="Offline random classroom &amp; event seating chart generator with aisle/pinned seats, podium perspective flip, keep-apart rules, and clean A4 print.">
+  <title>Seat Draw</title>
+  <script>
+    (() => {
+      const supported = ['en','zh-TW','zh-CN','ja','ko','es','pt','fr','de','it','ru','tr','ar','hi','bn','id','vi','th'];
+      function match(tag) {
+        if (!tag) return '';
+        const parts = String(tag).toLowerCase().replace(/_/g, '-').split('-');
+        const base = parts[0];
+        if (base === 'zh') {
+          if (parts.includes('hant')) return 'zh-TW';
+          if (parts.includes('hans')) return 'zh-CN';
+          return parts.some(p => p === 'tw' || p === 'hk' || p === 'mo') ? 'zh-TW' : 'zh-CN';
+        }
+        return supported.includes(base) ? base : '';
+      }
+      let code = '';
+      try { code = match(new URLSearchParams(location.search).get('lang')); } catch {}
+      if (!code) { try { code = match(localStorage.getItem('archive:seat-draw:v001:' + 'seat-draw.language')); } catch {} }
+      if (!code) {
+        try {
+          const primary = (navigator.languages && navigator.languages[0]) || navigator.language || '';
+          code = match(primary);
+        } catch {}
+      }
+      code = code || 'en';
+      document.documentElement.lang = code;
+      document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    })();
+  </script>
+  <style>
+:root {
+  --bg: #f3f1ea;
+  --surface: #fffef9;
+  --surface-alt: #eeebe1;
+  --ink: #222924;
+  --muted: #59625c;
+  --accent: #2f4d43;
+  --accent-ink: #ffffff;
+  --pin-ink: #8a5614;
+  --pin-bg: #fdf5e7;
+  --pin-line: #dec393;
+  --line: #dddad0;
+  --line-strong: #c7c3b5;
+  --danger: #8c2d25;
+  --danger-bg: #fbeeea;
+  --warn-ink: #7a4b13;
+  --warn-bg: #fdf5e6;
+  --radius: 14px;
+  --top-gap: 40px;
+  font: 100%/1.45 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+}
+
+@supports (height: 1svh) {
+  :root { --top-gap: clamp(40px, 5svh, 52px); }
+}
+@media (max-width: 600px) {
+  :root { --top-gap: 12px; }
+}
+@media (max-height: 500px) {
+  :root { --top-gap: 4px; }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--top-gap))
+           max(14px, env(safe-area-inset-right))
+           max(14px, env(safe-area-inset-bottom))
+           max(14px, env(safe-area-inset-left));
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+}
+
+.app-shell {
+  width: min(100%, 74rem);
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 46px;
+  max-height: 54px;
+}
+
+.brand-wrap {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+
+#appTitle {
+  font-size: clamp(1.02rem, 2.2vw, 1.24rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.byline {
+  font-size: 0.78rem;
+  color: var(--muted);
+  white-space: nowrap;
+  user-select: text;
+  -webkit-user-select: text;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 440px) {
+  .brand-wrap { flex-direction: column; gap: 0; line-height: 1.18; }
+  #appTitle { font-size: 0.98rem; max-width: 100%; }
+  .byline { font-size: 0.72rem; }
+}
+
+.top-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+
+.noscript-banner {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  color: var(--danger);
+  font-size: 0.92rem;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.38fr) minmax(300px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+@media (max-width: 880px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+}
+
+@media (min-width: 700px) and (max-height: 500px) {
+  body {
+    padding-top: calc(env(safe-area-inset-top, 0px) + var(--top-gap));
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+  .app-shell { gap: 4px; }
+  .topbar { min-height: 44px; max-height: 44px; }
+  .workspace { grid-template-columns: minmax(0, 1.24fr) minmax(265px, 1fr); gap: 10px; }
+  .panel { padding: 5px 10px; }
+  .result-panel, .control-panel { gap: 4px; }
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px;
+  min-width: 0;
+  box-shadow: 0 1px 2px rgba(34, 41, 36, 0.04);
+}
+
+@media (max-width: 600px) {
+  .panel { padding: 12px; }
+}
+
+button, select, input, textarea, #offline { font: inherit; color: inherit; }
+
+button, #offline {
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  background: var(--surface-alt);
+  padding: 8px 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  font-weight: 600;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+button:hover:not(:disabled) { border-color: var(--line-strong); }
+button:active:not(:disabled) { filter: brightness(0.93); }
+button:disabled { opacity: 0.46; cursor: not-allowed; }
+:focus-visible { outline: 2.5px solid #246454; outline-offset: 2px; }
+
+.icon-text-btn { padding: 8px 12px; font-size: 0.9rem; background: var(--surface); border-color: var(--line); }
+@media (max-width: 380px) { .icon-text-btn span { display: none; } }
+
+.help-btn { width: 44px; padding: 0; background: var(--surface); border-color: var(--line); font-size: 1.05rem; }
+
+/* Result Panel & Classroom Stage */
+.result-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+
+.two-seg {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  background: var(--surface-alt);
+  padding: 3px;
+  border-radius: 11px;
+}
+
+.seg-btn {
+  min-height: 44px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  font-size: 0.81rem;
+  line-height: 1.16;
+  background: transparent;
+  color: var(--muted);
+  white-space: normal;
+  text-align: center;
+}
+
+.seg-btn[aria-checked="true"] {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.status-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.summary-meta {
+  font-size: 0.86rem;
+  font-weight: 650;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.compact-ghost { padding: 4px 10px; font-size: 0.8rem; }
+
+.conflict-notice {
+  margin: 0;
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  border: 1px solid #e5cf9e;
+  color: var(--warn-ink);
+  font-size: 0.83rem;
+  font-weight: 600;
+}
+
+.classroom-stage {
+  background: #f9f7f2;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.classroom-stage.is-dimmed {
+  opacity: 0.42;
+}
+
+@media (min-width: 700px) and (max-height: 500px) {
+  .classroom-stage { padding: 6px; gap: 5px; }
+}
+
+.podium-bar {
+  margin-inline: auto;
+  width: min(100%, 16rem);
+  padding: 4px 12px;
+  border-radius: 7px;
+  background: #e3dfd2;
+  border: 1px solid var(--line-strong);
+  text-align: center;
+  font-size: 0.74rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  color: var(--ink);
+}
+
+@media (min-width: 700px) and (max-height: 500px) {
+  .podium-bar { padding: 2px 10px; font-size: 0.7rem; }
+}
+
+.seat-grid-wrap {
+  width: 100%;
+  max-height: 360px;
+  overflow: auto;
+  padding: 2px;
+}
+
+@media (max-width: 600px) {
+  .seat-grid-wrap { max-height: 280px; }
+}
+
+@media (min-width: 700px) and (max-height: 500px) {
+  .seat-grid-wrap { max-height: 110px; }
+}
+
+.seat-grid {
+  display: grid;
+  gap: 6px;
+  min-width: min-content;
+}
+
+.seat-cell {
+  min-width: 68px;
+  min-height: 50px;
+  padding: 6px 7px;
+  border-radius: 9px;
+  background: var(--surface);
+  border: 1px solid var(--line-strong);
+  border-bottom-width: 3px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (min-width: 700px) and (max-height: 500px) {
+  .seat-cell { min-height: 44px; padding: 3px 6px; }
+}
+
+.seat-cell.is-empty-desk {
+  background: #f5f3ec;
+  border-style: dashed;
+  border-bottom-width: 1px;
+  color: var(--muted);
+}
+
+.seat-cell.is-aisle {
+  background: transparent;
+  border: 1px dotted var(--line-strong);
+  color: var(--muted);
+  opacity: 0.66;
+}
+
+.seat-cell.is-pinned {
+  background: var(--pin-bg);
+  border-color: var(--pin-line);
+}
+
+.seat-coord {
+  font-size: 0.66rem;
+  font-weight: 650;
+  color: var(--muted);
+  line-height: 1.1;
+}
+
+.seat-cell.is-pinned .seat-coord {
+  color: var(--pin-ink);
+  font-weight: 750;
+}
+
+.seat-person {
+  font-size: 0.86rem;
+  font-weight: 700;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.unseated-bar {
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: var(--warn-bg);
+  border: 1px solid #e5cf9e;
+  color: var(--warn-ink);
+  font-size: 0.82rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.seat-legend-hint {
+  margin: 0;
+  font-size: 0.77rem;
+  color: var(--muted);
+}
+
+@media (min-width: 700px) and (max-height: 500px) {
+  .seat-legend-hint { display: none; }
+}
+
+.manual-copy-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+.manual-copy-box label { font-size: 0.82rem; color: var(--danger); font-weight: 600; }
+
+.validation-msg {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: var(--danger-bg);
+  border: 1px solid #e5bcb6;
+  color: var(--danger);
+  font-size: 0.87rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.primary-actions { display: flex; gap: 8px; }
+.primary-btn {
+  flex: 1 1 auto;
+  min-height: 48px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 1.02rem;
+  border-radius: 12px;
+}
+
+@media (min-width: 700px) and (max-height: 500px) {
+  .primary-btn { min-height: 44px; }
+}
+
+.key-hint {
+  font-size: 0.74rem;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+@media (hover: none), (max-width: 720px) { .key-hint { display: none; } }
+
+.utility-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.utility-actions.three-cols { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.secondary-btn { background: var(--surface-alt); border-color: var(--line); font-size: 0.88rem; padding: 8px 8px; }
+.ghost-btn { background: transparent; border-color: var(--line); font-size: 0.84rem; padding: 6px 11px; }
+
+/* Control Panel (R170 strictly enforced) */
+.control-panel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+
+.dim-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; min-width: 0; }
+.field label, .input-head label, .toggle-row label { font-size: 0.85rem; font-weight: 650; }
+
+.stepper-row {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  gap: 4px;
+  align-items: center;
+}
+
+.step-btn {
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 1.08rem;
+  background: var(--surface-alt);
+  border-color: var(--line);
+}
+
+input[type="text"], textarea, select {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  font-size: 0.94rem;
+  font-variant-numeric: tabular-nums;
+}
+
+#rowsInput, #colsInput { text-align: center; font-weight: 700; }
+
+textarea { resize: vertical; min-height: 112px; line-height: 1.4; }
+#exclusionInput { min-height: 54px; }
+@media (max-width: 600px) { textarea { min-height: 92px; } }
+@media (min-width: 700px) and (max-height: 500px) { textarea { min-height: 64px; } }
+
+input[aria-invalid="true"], textarea[aria-invalid="true"] {
+  border-color: var(--danger);
+  background: #fff9f8;
+}
+
+.option-strip { padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+
+.input-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.count-meta {
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--muted);
+  background: var(--surface-alt);
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-variant-numeric: tabular-nums;
+}
+
+.editor-actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+.sub-details { border-top: 1px solid var(--line); padding-top: 4px; }
+.details-summary {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.88rem;
+  font-weight: 650;
+  color: var(--accent);
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.details-summary::-webkit-details-marker { display: none; }
+.details-summary::after { content: "▾"; font-size: 0.85rem; transition: transform 0.15s ease; }
+details[open] > .details-summary::after { transform: rotate(180deg); }
+
+.advanced-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 4px; }
+
+.toggle-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+
+.switch-input {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 48px;
+  height: 44px;
+  min-width: 48px;
+  min-height: 44px;
+  margin: 0;
+  padding: 10px 2px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  flex: 0 0 auto;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.switch-input::before {
+  content: "";
+  display: block;
+  width: 44px;
+  height: 24px;
+  border-radius: 999px;
+  background: #d3d1c5;
+  border: 1px solid #bdbbaee6;
+  transition: background-color 0.15s ease;
+}
+.switch-input::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 5px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #fffef9;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transform: translateY(-50%);
+  transition: transform 0.15s ease;
+}
+.switch-input:checked::before { background: var(--accent); border-color: var(--accent); }
+.switch-input:checked::after { transform: translate(20px, -50%); }
+[dir="rtl"] .switch-input::after { left: auto; right: 5px; }
+[dir="rtl"] .switch-input:checked::after { transform: translate(-20px, -50%); }
+
+/* Help Dialog */
+dialog {
+  color: inherit;
+  width: min(92vw, 29rem);
+  max-height: 86dvh;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+  padding: 20px;
+}
+dialog::backdrop { background: rgba(34, 41, 36, 0.42); }
+.dialog-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.dialog-head h2 { margin: 0; font-size: 1.2rem; }
+dialog h3 { margin: 1rem 0 0.25rem; font-size: 0.98rem; }
+dialog p { margin-top: 0.3rem; font-size: 0.92rem; line-height: 1.5; }
+.guide-intro { color: var(--muted); margin-top: 0.75rem; }
+
+.lang-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 0.75rem; }
+.lang-row label { font-weight: 600; flex: 0 0 auto; }
+.lang-row #language { flex: 1 1 auto; min-width: min(7.4rem, 100%); max-width: 65%; white-space: nowrap; min-height: 44px; }
+
+#offline { display: flex; width: 100%; margin-top: 0.85rem; text-align: center; text-decoration: none; overflow-wrap: anywhere; border-color: var(--line); }
+footer { border-top: 1px solid var(--line); margin-top: 1.35rem; padding-top: 1rem; font-size: 0.9rem; }
+.footer-links { display: flex; flex-direction: column; align-items: flex-start; gap: 0.2rem; }
+.footer-links a, .footer-links summary { min-height: 44px; display: inline-flex; align-items: center; color: var(--accent); cursor: pointer; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.82rem; }
+
+#update[hidden] { display: none; }
+#update { width: 100%; margin-top: 0.75rem; padding: 8px 12px; border-radius: 10px; background: var(--surface-alt); overflow-wrap: anywhere; }
+#update:disabled { opacity: 0.6; }
+#updateStatus:not(:empty) { display: block; margin-block: 6px; font-size: 0.92rem; }
+
+#versions { margin-block: 1rem; border-block: 1px solid var(--line); overflow-wrap: anywhere; }
+#versions summary { display: list-item; margin: 0; padding-block: 12px; min-height: 46px; font-weight: 600; color: var(--accent); cursor: pointer; }
+#versions[open] { padding-bottom: 10px; }
+#versions p { margin: 6px 0 12px; font-size: 0.92rem; line-height: 1.5; }
+.current-version { font-weight: 600; }
+#pastVersions { list-style: none; padding: 0; margin: 0; }
+#pastVersions li { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); flex-wrap: wrap; }
+#pastVersions div { flex: 1 0 6rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+#pastVersions time { display: block; font-weight: 400; font-size: 0.84rem; color: var(--muted); }
+#pastVersions a, #allVersions {
+  display: flex; align-items: center; justify-content: center; font: inherit; color: inherit;
+  background: var(--surface-alt); text-decoration: none; padding: 8px 12px; border-radius: 11px;
+  min-width: 48px; min-height: 44px; text-align: center; touch-action: manipulation;
+}
+#pastVersions span { display: flex; flex-wrap: wrap; gap: 6px; flex: 2 0 max-content; max-width: 100%; }
+#pastVersions a { flex: 1 0 auto; min-width: 4rem; max-width: 100%; overflow-wrap: break-word; }
+#allVersions { width: 100%; margin-top: 4px; cursor: pointer; }
+#versions [hidden] { display: none; }
+
+#toast {
+  display: none;
+  position: fixed;
+  inset: max(14px, env(safe-area-inset-top, 0px)) auto auto 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--surface);
+  font-size: 0.92rem;
+  max-width: min(92vw, 24rem);
+  text-align: center;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.16s ease;
+}
+#toast:popover-open, #toast.show { display: block; opacity: 1; }
+
+/* R202 Clean A4 Print Layout — strict isolation & full-width single-column stage */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  [hidden] { display: none !important; }
+  :root, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+  }
+  .topbar,
+  #podiumViewGroup,
+  #resetPinsBtn,
+  #conflictNotice,
+  #seatClickHint,
+  #manualCopyBox,
+  #validationMsg,
+  .primary-actions,
+  .utility-actions,
+  #settingsPanel,
+  dialog,
+  #toast,
+  noscript {
+    display: none !important;
+  }
+  .app-shell,
+  .workspace,
+  .result-panel,
+  .classroom-stage {
+    width: 100% !important;
+    max-width: none !important;
+    grid-template-columns: minmax(0, 1fr) !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+  }
+  .seat-grid-wrap {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .seat-cell {
+    break-inside: avoid;
+    border: 1.5px solid #333333 !important;
+    background: #ffffff !important;
+    min-height: 58px !important;
+  }
+  .seat-cell.is-aisle {
+    border-style: dotted !important;
+    opacity: 0.45 !important;
+  }
+  .podium-bar {
+    border: 1.5px solid #333333 !important;
+    background: #f2f2f2 !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+</style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand-wrap">
+        <strong id="appTitle" data-text="appName">Seat Draw</strong>
+        <span class="byline" dir="ltr"><small id="version"></small> · by TaiOne</span>
+      </div>
+      <div class="top-actions">
+        <button id="share" type="button" class="icon-text-btn" data-role="share" aria-label="Share">
+          <svg viewBox="0 0 20 20" width="17" height="17" aria-hidden="true" focusable="false">
+            <path d="M13 4.5a2.2 2.2 0 1 0 0 .01M5.5 10a2.2 2.2 0 1 0 0 .01M13 15.5a2.2 2.2 0 1 0 0 .01M7.4 8.9l3.8-2.2M7.4 11.1l3.8 2.2" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round"/>
+          </svg>
+          <span data-text="share">Share</span>
+        </button>
+        <button id="help" type="button" class="help-btn" aria-label="Help" aria-haspopup="dialog">?</button>
+      </div>
+    </header>
+
+    <noscript>
+      <p class="noscript-banner">JavaScript is required to draw seating charts locally in your browser.</p>
+    </noscript>
+
+    <div class="workspace">
+      <section class="panel result-panel" aria-labelledby="seatSummary">
+        <div id="podiumViewGroup" class="two-seg" role="radiogroup" aria-label="Room perspective">
+          <button id="viewStudentBtn" type="button" role="radio" aria-checked="true" class="seg-btn" data-view="top" data-text="viewStudent">Podium at top (audience view)</button>
+          <button id="viewTeacherBtn" type="button" role="radio" aria-checked="false" class="seg-btn" data-view="bottom" data-text="viewTeacher">Podium at bottom (speaker view)</button>
+        </div>
+
+        <div class="status-bar">
+          <span id="seatSummary" class="summary-meta">—</span>
+          <button id="resetPinsBtn" type="button" class="ghost-btn compact-ghost" data-text="resetLayoutLocks" hidden>Reset pins &amp; aisles</button>
+        </div>
+
+        <p id="conflictNotice" class="conflict-notice" role="status" hidden></p>
+
+        <div id="seatChartSection" class="classroom-stage" aria-live="polite">
+          <div id="podiumTopBar" class="podium-bar" data-text="podiumLabel">FRONT / PODIUM</div>
+          <div id="seatGridWrap" class="seat-grid-wrap">
+            <div id="seatGrid" class="seat-grid"></div>
+          </div>
+          <div id="podiumBottomBar" class="podium-bar" data-text="podiumLabel" hidden>FRONT / PODIUM</div>
+          <div id="unseatedBar" class="unseated-bar" hidden></div>
+        </div>
+
+        <p id="seatClickHint" class="seat-legend-hint" data-text="seatClickHint">Tap any seat to pin person or mark as aisle/empty.</p>
+
+        <div id="manualCopyBox" class="manual-copy-box" hidden>
+          <label for="manualCopyArea" data-text="manualCopyHint">Select and copy manually:</label>
+          <textarea id="manualCopyArea" rows="3" readonly></textarea>
+        </div>
+
+        <p id="validationMsg" class="validation-msg" role="alert" hidden></p>
+
+        <div class="primary-actions">
+          <button id="drawSeatsBtn" type="button" class="primary-btn">
+            <span data-text="drawNow">Shuffle seats</span>
+            <kbd class="key-hint" dir="ltr">Space</kbd>
+          </button>
+        </div>
+
+        <div class="utility-actions three-cols">
+          <button id="copyChartBtn" type="button" class="secondary-btn">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
+              <rect x="7" y="7" width="9.5" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M4.5 13H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v.5" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.6"/>
+            </svg>
+            <span data-text="copyChart">Copy</span>
+          </button>
+          <button id="exportCsvBtn" type="button" class="secondary-btn">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
+              <path d="M10 3.5v8.5m0 0l-3.2-3.2M10 12l3.2-3.2M4 15.5h12" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            <span data-text="exportCsv">CSV</span>
+          </button>
+          <button id="printChartBtn" type="button" class="secondary-btn">
+            <svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" focusable="false">
+              <path d="M6 6V3.5h8V6M5.5 14H4a1.5 1.5 0 0 1-1.5-1.5v-4A1.5 1.5 0 0 1 4 7h12a1.5 1.5 0 0 1 1.5 1.5v4A1.5 1.5 0 0 1 16 14h-1.5M6 11.5h8v5H6z" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linejoin="round"/>
+            </svg>
+            <span data-text="printChart">Print</span>
+          </button>
+        </div>
+      </section>
+
+      <section class="panel control-panel" id="settingsPanel" aria-label="Seating settings">
+        <div class="dim-grid">
+          <div class="field">
+            <label for="rowsInput" data-text="rowsLabel">Rows</label>
+            <div class="stepper-row">
+              <button id="rowsDec" type="button" class="step-btn" aria-label="−" dir="ltr">−</button>
+              <input id="rowsInput" type="text" inputmode="numeric" value="3" dir="ltr" autocomplete="off">
+              <button id="rowsInc" type="button" class="step-btn" aria-label="+" dir="ltr">+</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="colsInput" data-text="colsLabel">Columns</label>
+            <div class="stepper-row">
+              <button id="colsDec" type="button" class="step-btn" aria-label="−" dir="ltr">−</button>
+              <input id="colsInput" type="text" inputmode="numeric" value="4" dir="ltr" autocomplete="off">
+              <button id="colsInc" type="button" class="step-btn" aria-label="+" dir="ltr">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="toggle-row option-strip">
+          <label for="fillFrontToggle" data-text="fillFrontLabel">Fill front rows first (no empty front gaps)</label>
+          <input id="fillFrontToggle" type="checkbox" class="switch-input" checked>
+        </div>
+
+        <div class="input-head">
+          <label for="rosterInput" data-text="rosterLabel">Participants (one per line)</label>
+          <span id="rosterCountBadge" class="count-meta" dir="ltr">10</span>
+        </div>
+
+        <div class="field">
+          <textarea id="rosterInput" rows="6" spellcheck="false"></textarea>
+        </div>
+
+        <div class="editor-actions">
+          <button id="loadSampleBtn" type="button" class="ghost-btn" data-text="loadSample">Sample</button>
+          <button id="clearRosterBtn" type="button" class="ghost-btn" data-text="clearList">Clear</button>
+          <button id="undoRosterBtn" type="button" class="ghost-btn" data-text="undo" hidden>Undo</button>
+        </div>
+
+        <details id="exclusionDetails" class="sub-details">
+          <summary class="details-summary" data-text="exclusionTitle">Keep-apart rules (optional)</summary>
+          <div class="advanced-body">
+            <div class="field">
+              <label for="exclusionInput" data-text="exclusionHint">Pairs who should not sit adjacent (comma-separated per line)</label>
+              <textarea id="exclusionInput" rows="2" spellcheck="false"></textarea>
+            </div>
+          </div>
+        </details>
+      </section>
+    </div>
+  </main>
+
+  <dialog id="helpDialog" aria-labelledby="guide">
+    <form method="dialog" class="dialog-head">
+      <h2 id="guide" data-text="help">Help</h2>
+      <button id="close" aria-label="Close">×</button>
+    </form>
+    <div class="lang-row">
+      <label for="language" data-text="language">Language</label>
+      <select id="language" aria-label="Language"></select>
+    </div>
+    <p class="guide-intro" data-text="guideIntro">Generates unbiased random classroom and event seating charts locally via Web Crypto with aisle/pinned seats, 180° podium rotation, keep-apart optimization, and clean A4 print.</p>
+    <p data-text="fixedVersion"></p>
+    <footer>
+      <p data-text="author"></p>
+      <div class="footer-links">
+        <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
+        <a id="feedback" href="https://peterkuo.github.io/webApps/feedback/?app=seat-draw&amp;lang=en" target="_blank" rel="noopener noreferrer" data-text="feedback">Report issue / suggestion / wish</a>
+        <details dir="ltr" lang="en"><summary>© 2026 TaiOne · MIT License</summary><pre>MIT License
+
+Copyright (c) 2026 TaiOne
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.</pre></details>
+      </div>
+    </footer>
+  </dialog>
+  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+<script>
+const RELEASE = 'v001';
+</script>
+<script>
+'use strict';
+
+const messages = {
+  "en": {
+    "name": "English",
+    "pastTitle": "Version history",
+    "pastCurrent": "Current version",
+    "pastHint": "Open a fixed version in a new tab with separate settings, or download its HTML file. Your current app stays unchanged.",
+    "openPast": "Open",
+    "savePast": "Download",
+    "pastAll": "Show all versions",
+    "pastLoading": "Loading…",
+    "pastEmpty": "No earlier versions available.",
+    "pastUnavailable": "Connect to the internet and reopen version history to retry.",
+    "language": "Language",
+    "auto": "Automatic",
+    "help": "Help",
+    "close": "Close",
+    "installApple": "In Safari, tap Share → Add to Home Screen → Add.",
+    "installAndroid": "In Chrome, open the ⋮ menu and choose Install or Add to Home screen. Follow the prompts.",
+    "download": "Download offline HTML",
+    "browserUpdates": "Your browser checks for updates when you open this page.",
+    "updates": "To update this installed app, select “Check for updates and install”. The new version takes effect next time you open it.",
+    "downloadHelp": "Save the current version as an offline HTML file. This does not update the installed app. Download again for a newer version.",
+    "fixedVersion": "The HTML file never updates itself, even online. Download it again for a newer version.",
+    "author": "TaiOne sounds like Taiwan. If these little tools make your day a bit easier, I hope they’ll bring Taiwan a little closer to your heart.",
+    "feedback": "Report issue / suggestion / wish",
+    "moreApps": "More apps by TaiOne ↗",
+    "moreAppsAria": "More apps by TaiOne (opens in a new tab)",
+    "share": "Share",
+    "shareCopied": "Link copied.",
+    "shareFailed": "Unable to share or copy the link.",
+    "clear": "Clear",
+    "checkUpdate": "Check for updates and install",
+    "checking": "Checking…",
+    "latest": "Already up to date.",
+    "updated": "Update saved. It will apply next time you open the app.",
+    "updateFailed": "Update failed. Try again when online.",
+    "appName": "Seat Draw",
+    "shortName": "Seat Draw",
+    "guideIntro": "Generates unbiased random classroom and event seating charts locally via Web Crypto with aisle/pinned seats, 180° podium rotation, keep-apart optimization, and clean A4 print.",
+    "perspectiveAria": "Room perspective",
+    "viewStudent": "Podium top (audience)",
+    "viewTeacher": "Podium bottom (speaker)",
+    "summarySeats": "{seated} seated · {seats} active desks",
+    "resetLayoutLocks": "Reset pins & aisles",
+    "podiumLabel": "FRONT / PODIUM",
+    "aisleLabel": "Aisle",
+    "emptyLabel": "Empty",
+    "seatClickHint": "Tap any desk to pin person (◆) or mark as aisle.",
+    "unseatedNote": "Waitlist ({n}): {names}",
+    "unseatedPrefix": "Waitlist",
+    "unresolvedConflictsNote": "{n} adjacent keep-apart pair(s) could not be separated.",
+    "manualCopyHint": "Select and copy manually:",
+    "drawNow": "Shuffle seats",
+    "copyChart": "Copy",
+    "exportCsv": "CSV",
+    "printChart": "Print",
+    "settingsAria": "Seating settings",
+    "rowsLabel": "Rows",
+    "colsLabel": "Columns",
+    "decRowsAria": "Decrease rows",
+    "incRowsAria": "Increase rows",
+    "decColsAria": "Decrease columns",
+    "incColsAria": "Increase columns",
+    "fillFrontLabel": "Fill front rows first",
+    "rosterLabel": "Participants (one per line)",
+    "peopleBadge": "{n}",
+    "loadSample": "Sample",
+    "clearList": "Clear",
+    "undo": "Undo",
+    "exclusionTitle": "Keep-apart rules (optional)",
+    "exclusionHint": "Pairs who should not sit adjacent (comma-separated per line)",
+    "exclusionPlaceholder": "Alex, Maya",
+    "copiedToast": "Seating chart copied.",
+    "copyFailedToast": "Auto-copy unavailable. Copy the selected text below.",
+    "exportedCsvToast": "CSV downloaded.",
+    "csvRow": "Row",
+    "csvCol": "Col",
+    "errBadDim": "Rows and columns must be 1–{max}.",
+    "errEmptyRoster": "Enter at least 1 participant.",
+    "errTooManyPeople": "Supports up to {max} participants.",
+    "errTooManyRules": "Supports up to {max} keep-apart pairs.",
+    "errNoActiveSeats": "Keep at least 1 active desk.",
+    "errMinOneSeatToast": "At least 1 active desk must remain.",
+    "errNoCrypto": "Web Crypto API is unavailable in this browser.",
+    "sampleRoster": "Alex\nMaya\nLiam\nSofia\nNoah\nEmma\nLucas\nChloe\nEthan\nAria"
+  },
+  "zh-TW": {
+    "name": "繁體中文",
+    "pastTitle": "歷史版本",
+    "pastCurrent": "目前版本",
+    "pastHint": "開啟舊版會另開分頁，版本固定、設定分開保存，不影響目前版本。也可下載單檔 HTML。",
+    "openPast": "開啟",
+    "savePast": "下載",
+    "pastAll": "顯示全部版本",
+    "pastLoading": "載入中…",
+    "pastEmpty": "目前沒有可用的舊版。",
+    "pastUnavailable": "無法載入。請確認網路連線後重新展開歷史版本。",
+    "language": "語言",
+    "auto": "自動偵測",
+    "help": "使用說明",
+    "close": "關閉",
+    "installApple": "在 Safari 點「分享」→「加入主畫面」→「加入」。",
+    "installAndroid": "在 Chrome 點「⋮」，選擇「安裝」或「加到主畫面」，再依畫面提示操作。",
+    "download": "下載離線版 HTML",
+    "browserUpdates": "連網開啟或重新載入時，瀏覽器會自動檢查並套用新版。",
+    "updates": "主畫面版只在你按「檢查更新並安裝」時更新，下次開啟時生效。",
+    "downloadHelp": "另存目前版本為離線 HTML。下載不會更新主畫面版。要用新版，請更新後再下載。",
+    "fixedVersion": "離線 HTML 即使連網也不會自動更新。想用新版時，請重新下載。",
+    "author": "TaiOne，諧音「臺灣」。希望你喜歡這些小工具，也因此多喜歡臺灣一點。",
+    "feedback": "回報問題／建議／敲碗",
+    "moreApps": "查看 TaiOne 的其他應用程式 ↗",
+    "moreAppsAria": "查看 TaiOne 的其他應用程式（另開分頁）",
+    "share": "分享",
+    "shareCopied": "已複製連結。",
+    "shareFailed": "無法分享或複製連結。",
+    "clear": "清除",
+    "checkUpdate": "檢查更新並安裝",
+    "checking": "檢查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下載，下次開啟時生效。",
+    "updateFailed": "更新失敗，請確認連線後再試。",
+    "appName": "隨機排座位",
+    "shortName": "隨機排座位",
+    "guideIntro": "於瀏覽器本機以 Web Crypto 公平抽排教室與活動座位表，支援單擊釘選座位／標記走道、講台上下 180° 視角翻轉、相鄰避開規則與 A4 乾淨列印。",
+    "perspectiveAria": "講台視角切換",
+    "viewStudent": "講台在上（學生視角）",
+    "viewTeacher": "講台在下（教師視角）",
+    "summarySeats": "已入座 {seated} 人 · 可用 {seats} 席",
+    "resetLayoutLocks": "重設釘選與走道",
+    "podiumLabel": "講台 ／ 前方",
+    "aisleLabel": "走道",
+    "emptyLabel": "空位",
+    "seatClickHint": "點擊任一座位可循環切換：◆ 釘選鎖定此人 → 走道停用 → 一般座位。",
+    "unseatedNote": "未入座候補（{n} 人）：{names}",
+    "unseatedPrefix": "未入座候補",
+    "unresolvedConflictsNote": "仍有 {n} 組相鄰避開條件因空間限制無法完全隔開。",
+    "manualCopyHint": "請直接複製下方已選取文字：",
+    "drawNow": "隨機排座位",
+    "copyChart": "複製",
+    "exportCsv": "CSV",
+    "printChart": "列印",
+    "settingsAria": "座位表設定",
+    "rowsLabel": "排數（列）",
+    "colsLabel": "直行（欄）",
+    "decRowsAria": "減少排數",
+    "incRowsAria": "增加排數",
+    "decColsAria": "減少直行數",
+    "incColsAria": "增加直行數",
+    "fillFrontLabel": "優先坐滿前排（不留前排空桌）",
+    "rosterLabel": "參與名單（每行一人）",
+    "peopleBadge": "{n} 人",
+    "loadSample": "載入範例",
+    "clearList": "清空",
+    "undo": "復原",
+    "exclusionTitle": "相鄰避開條件（選填）",
+    "exclusionHint": "不宜坐上下左右相鄰的名單（每行一組，逗號分隔）",
+    "exclusionPlaceholder": "陳怡君, 林哲瑋",
+    "copiedToast": "已複製座位表。",
+    "copyFailedToast": "無法自動複製，請手動複製下方選取文字。",
+    "exportedCsvToast": "已下載 CSV 座位表。",
+    "csvRow": "排",
+    "csvCol": "欄",
+    "errBadDim": "排數與欄數請輸入 1～{max} 的整數。",
+    "errEmptyRoster": "請至少輸入 1 位參與者。",
+    "errTooManyPeople": "最多支援 {max} 位參與者。",
+    "errTooManyRules": "最多支援 {max} 組避開條件。",
+    "errNoActiveSeats": "請至少保留 1 個可用座位。",
+    "errMinOneSeatToast": "至少須保留 1 個可用座位。",
+    "errNoCrypto": "此瀏覽器不支援 Web Crypto 安全亂數。",
+    "sampleRoster": "陳怡君\n林哲瑋\n張雅婷\n王柏翰\n李佳穎\n黃冠宇\n吳佩珊\n劉承恩\n蔡依潔\n鄭宇軒"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "pastTitle": "历史版本",
+    "pastCurrent": "当前版本",
+    "pastHint": "旧版会在新标签页中打开，版本固定，设置单独保存，不影响当前版本。也可下载单个 HTML 文件。",
+    "openPast": "打开",
+    "savePast": "下载",
+    "pastAll": "显示全部版本",
+    "pastLoading": "正在加载…",
+    "pastEmpty": "暂无可用的旧版。",
+    "pastUnavailable": "加载失败。请联网后重新展开历史版本。",
+    "language": "语言",
+    "auto": "自动检测",
+    "help": "使用说明",
+    "close": "关闭",
+    "installApple": "在 Safari 中点“分享”→“添加到主屏幕”→“添加”。",
+    "installAndroid": "在 Chrome 中点按“⋮”，选择“安装”或“添加到主屏幕”，再按提示操作。",
+    "download": "下载离线版 HTML",
+    "browserUpdates": "浏览器每次打开时自动检查并更新。",
+    "updates": "主屏幕版仅在你点击“检查更新并安装”时更新，下次打开时生效。",
+    "downloadHelp": "将当前版本另存为离线 HTML。下载不会更新已安装的应用。更新后请重新下载。",
+    "fixedVersion": "离线 HTML 即使联网也不会自动更新。想用新版时，请重新下载。",
+    "author": "TaiOne，谐音“台湾”。希望你喜欢这些小工具，也因此多喜欢台湾一点。",
+    "feedback": "反馈问题／建议／许愿",
+    "moreApps": "查看 TaiOne 的其他应用 ↗",
+    "moreAppsAria": "查看 TaiOne 的其他应用（在新标签页打开）",
+    "share": "分享",
+    "shareCopied": "已复制链接。",
+    "shareFailed": "无法分享或复制链接。",
+    "clear": "清除",
+    "checkUpdate": "检查更新并安装",
+    "checking": "检查中…",
+    "latest": "已是最新版。",
+    "updated": "新版已下载，下次打开时生效。",
+    "updateFailed": "更新失败，请检查网络后重试。",
+    "appName": "随机排座位",
+    "shortName": "随机排座位",
+    "guideIntro": "在浏览器本地通过 Web Crypto 公平生成教室与活动座位表，支持单击锁定座位／标记过道、讲台上下 180° 视角翻转、相邻避开规则与 A4 干净打印。",
+    "perspectiveAria": "讲台视角切换",
+    "viewStudent": "讲台在上（学生视角）",
+    "viewTeacher": "讲台在下（教师视角）",
+    "summarySeats": "已入座 {seated} 人 · 可用 {seats} 席",
+    "resetLayoutLocks": "重置锁定与过道",
+    "podiumLabel": "讲台 ／ 前方",
+    "aisleLabel": "过道",
+    "emptyLabel": "空位",
+    "seatClickHint": "点击任意座位可切换：◆ 锁定此人 → 设为过道 → 普通座位。",
+    "unseatedNote": "未入座候补（{n} 人）：{names}",
+    "unseatedPrefix": "未入座候补",
+    "unresolvedConflictsNote": "仍有 {n} 组相邻避开条件因空间限制无法完全隔开。",
+    "manualCopyHint": "请直接复制下方已选中文本：",
+    "drawNow": "随机排座位",
+    "copyChart": "复制",
+    "exportCsv": "CSV",
+    "printChart": "打印",
+    "settingsAria": "座位表设置",
+    "rowsLabel": "排数（行）",
+    "colsLabel": "列数（栏）",
+    "decRowsAria": "减少排数",
+    "incRowsAria": "增加排数",
+    "decColsAria": "减少列数",
+    "incColsAria": "增加列数",
+    "fillFrontLabel": "优先坐满前排（不留前排空位）",
+    "rosterLabel": "参与名单（每行一人）",
+    "peopleBadge": "{n} 人",
+    "loadSample": "载入示例",
+    "clearList": "清空",
+    "undo": "撤销",
+    "exclusionTitle": "相邻避开条件（选填）",
+    "exclusionHint": "不宜坐上下左右相邻的名单（每行一组，逗号分隔）",
+    "exclusionPlaceholder": "陈思远, 林嘉欣",
+    "copiedToast": "已复制座位表。",
+    "copyFailedToast": "无法自动复制，请手动复制下方文字。",
+    "exportedCsvToast": "已下载 CSV 座位表。",
+    "csvRow": "行",
+    "csvCol": "列",
+    "errBadDim": "排数与列数请输入 1～{max} 的整数。",
+    "errEmptyRoster": "请至少输入 1 位参与者。",
+    "errTooManyPeople": "最多支持 {max} 位参与者。",
+    "errTooManyRules": "最多支持 {max} 组避开条件。",
+    "errNoActiveSeats": "请至少保留 1 个可用座位。",
+    "errMinOneSeatToast": "至少须保留 1 个可用座位。",
+    "errNoCrypto": "当前浏览器不支持 Web Crypto 安全随机数。",
+    "sampleRoster": "陈思远\n林嘉欣\n张宇航\n王雨桐\n李子轩\n黄诗涵\n吴俊杰\n刘梦洁\n蔡明轩\n郑欣怡"
+  },
+  "ja": {
+    "name": "日本語",
+    "pastTitle": "バージョン履歴",
+    "pastCurrent": "現在のバージョン",
+    "pastHint": "旧版は別のタブで開きます。自動更新はなく、設定は別に保存されます。現在の版には影響しません。HTML ファイルもダウンロードできます。",
+    "openPast": "開く",
+    "savePast": "ダウンロード",
+    "pastAll": "すべてのバージョンを表示",
+    "pastLoading": "読み込み中…",
+    "pastEmpty": "利用できる旧版はありません。",
+    "pastUnavailable": "接続を確認して履歴を開き直してください。",
+    "language": "言語",
+    "auto": "自動",
+    "help": "使い方",
+    "close": "閉じる",
+    "installApple": "Safari で「共有」→「ホーム画面に追加」→「追加」。",
+    "installAndroid": "Chrome で「⋮」をタップし、「インストール」または「ホーム画面に追加」を選んで画面の指示に従います。",
+    "download": "オフライン版 HTML を保存",
+    "browserUpdates": "ブラウザでは開くたびに更新を確認します。",
+    "updates": "インストール版は「更新を確認してインストール」を押したときだけ更新され、次回起動時に反映されます。",
+    "downloadHelp": "現在の版をオフライン用 HTML として保存します。インストール版は更新されません。更新後に再度ダウンロードしてください。",
+    "fixedVersion": "HTML ファイルはオンラインでも自動更新されません。新版を使うには再度ダウンロードしてください。",
+    "author": "TaiOne は「台湾」と響きが似ています。この小さなツールを気に入って、台湾のことも少し好きになってくれたらうれしいです。",
+    "feedback": "不具合報告・ご提案・リクエスト",
+    "moreApps": "TaiOne の他のアプリを見る ↗",
+    "moreAppsAria": "TaiOne の他のアプリを見る（新しいタブで開きます）",
+    "share": "共有",
+    "shareCopied": "リンクをコピーしました。",
+    "shareFailed": "リンクを共有またはコピーできませんでした。",
+    "clear": "クリア",
+    "checkUpdate": "更新を確認してインストール",
+    "checking": "確認中…",
+    "latest": "最新のバージョンです。",
+    "updated": "次回起動時に新しいバージョンが適用されます。",
+    "updateFailed": "更新できませんでした。接続を確認して再試行してください。",
+    "appName": "席替えくじ",
+    "shortName": "席替えくじ",
+    "guideIntro": "Web Crypto を用いブラウザ内で公平な座席表を作成。座席タップでの固定・通路設定、教卓上下の 180° 視点反転、隣席回避ルール、A4 印刷に対応。",
+    "perspectiveAria": "視点の切り替え",
+    "viewStudent": "教卓が上（生徒視点）",
+    "viewTeacher": "教卓が下（先生視点）",
+    "summarySeats": "着席 {seated} 名 · 有効 {seats} 席",
+    "resetLayoutLocks": "固定・通路を解除",
+    "podiumLabel": "教卓 ／ 前方",
+    "aisleLabel": "通路",
+    "emptyLabel": "空席",
+    "seatClickHint": "座席をタップすると「◆ 固定 → 通路 → 通常席」に切り替わります。",
+    "unseatedNote": "未配置（{n} 名）：{names}",
+    "unseatedPrefix": "未配置",
+    "unresolvedConflictsNote": "{n} 組の隣席回避ルールを分離できませんでした。",
+    "manualCopyHint": "以下の選択テキストをコピーしてください：",
+    "drawNow": "席をシャッフル",
+    "copyChart": "コピー",
+    "exportCsv": "CSV",
+    "printChart": "印刷",
+    "settingsAria": "座席設定",
+    "rowsLabel": "行数（縦）",
+    "colsLabel": "列数（横）",
+    "decRowsAria": "行を減らす",
+    "incRowsAria": "行を増やす",
+    "decColsAria": "列を減らす",
+    "incColsAria": "列を増やす",
+    "fillFrontLabel": "前列から優先して詰める",
+    "rosterLabel": "参加者リスト（1行に1名）",
+    "peopleBadge": "{n} 名",
+    "loadSample": "サンプル",
+    "clearList": "クリア",
+    "undo": "元に戻す",
+    "exclusionTitle": "隣席回避ルール（任意）",
+    "exclusionHint": "前後左右に隣り合わないペア（1行1組、カンマ区切り）",
+    "exclusionPlaceholder": "佐藤陽葵, 鈴木蓮",
+    "copiedToast": "座席表をコピーしました。",
+    "copyFailedToast": "自動コピーできません。下のテキストをコピーしてください。",
+    "exportedCsvToast": "CSV をダウンロードしました。",
+    "csvRow": "行",
+    "csvCol": "列",
+    "errBadDim": "行数と列数は 1〜{max} で指定してください。",
+    "errEmptyRoster": "1名以上入力してください。",
+    "errTooManyPeople": "最大 {max} 名まで対応しています。",
+    "errTooManyRules": "最大 {max} 組まで対応しています。",
+    "errNoActiveSeats": "有効な座席を1つ以上残してください。",
+    "errMinOneSeatToast": "最低1つの有効席が必要です。",
+    "errNoCrypto": "このブラウザは Web Crypto API に対応していません。",
+    "sampleRoster": "佐藤陽葵\n鈴木蓮\n高橋結衣\n田中湊\n伊藤葵\n渡辺悠真\n山本凛\n中村朝陽\n小林咲良\n加藤律"
+  },
+  "ko": {
+    "name": "한국어",
+    "pastTitle": "버전 기록",
+    "pastCurrent": "현재 버전",
+    "pastHint": "이전 버전은 새 탭에서 열리며 자동으로 업데이트되지 않습니다. 설정은 별도로 저장되며 현재 버전에는 영향을 주지 않습니다. HTML 파일도 받을 수 있습니다.",
+    "openPast": "열기",
+    "savePast": "다운로드",
+    "pastAll": "모든 버전 표시",
+    "pastLoading": "불러오는 중…",
+    "pastEmpty": "사용 가능한 이전 버전이 없습니다.",
+    "pastUnavailable": "인터넷 연결을 확인하고 버전 기록을 다시 여세요.",
+    "language": "언어",
+    "auto": "자동",
+    "help": "도움말",
+    "close": "닫기",
+    "installApple": "Safari에서 공유 → 홈 화면에 추가 → 추가를 탭하세요.",
+    "installAndroid": "Chrome에서 ⋮ 메뉴를 열고 설치 또는 홈 화면에 추가를 선택한 다음 화면 안내를 따르세요.",
+    "download": "오프라인 HTML 다운로드",
+    "browserUpdates": "브라우저에서는 열 때마다 업데이트를 확인합니다.",
+    "updates": "설치된 앱은 ‘업데이트 확인 및 설치’를 누를 때만 업데이트됩니다. 다음 실행부터 적용됩니다.",
+    "downloadHelp": "현재 버전을 오프라인 HTML로 저장합니다. 설치된 앱은 업데이트되지 않습니다. 업데이트 후 다시 다운로드하세요.",
+    "fixedVersion": "HTML 파일은 인터넷에 연결해도 자동으로 업데이트되지 않습니다. 새 버전은 다시 다운로드하세요.",
+    "author": "TaiOne은 대만의 영어 이름인 Taiwan과 발음이 비슷해요. 이 작은 도구들이 마음에 드셨다면 대만도 조금 더 좋아해 주시면 좋겠어요.",
+    "feedback": "문제 신고 / 제안 / 새 앱 요청",
+    "moreApps": "TaiOne의 다른 앱 보기 ↗",
+    "moreAppsAria": "TaiOne의 다른 앱 보기 (새 탭에서 열림)",
+    "share": "공유",
+    "shareCopied": "링크를 복사했습니다.",
+    "shareFailed": "링크를 공유하거나 복사할 수 없습니다.",
+    "clear": "초기화",
+    "checkUpdate": "업데이트 확인 및 설치",
+    "checking": "확인 중…",
+    "latest": "최신 버전입니다.",
+    "updated": "새 버전은 다음에 열 때 적용됩니다.",
+    "updateFailed": "업데이트에 실패했습니다. 연결을 확인하고 다시 시도하세요.",
+    "appName": "랜덤 자리배치",
+    "shortName": "자리배치",
+    "guideIntro": "Web Crypto 기반으로 교실·행사 자리배치표를 로컬에서 공정하게 생성합니다. 자리 고정/통로 지정, 교탁 180° 시점 전환, 인접 배제 규칙 및 깔끔한 A4 인쇄 지원.",
+    "perspectiveAria": "교탁 시점 전환",
+    "viewStudent": "교탁 위쪽 (학생 시점)",
+    "viewTeacher": "교탁 아래쪽 (교사 시점)",
+    "summarySeats": "배치 {seated}명 · 활성 좌석 {seats}석",
+    "resetLayoutLocks": "고정·통로 초기화",
+    "podiumLabel": "교탁 / 앞쪽",
+    "aisleLabel": "통로",
+    "emptyLabel": "빈자리",
+    "seatClickHint": "좌석을 탭하면 ◆ 고정 → 통로 → 일반석 순으로 전환됩니다.",
+    "unseatedNote": "미배치 대기 ({n}명): {names}",
+    "unseatedPrefix": "미배치",
+    "unresolvedConflictsNote": "인접 배제 조건 {n}건을 분리하지 못했습니다.",
+    "manualCopyHint": "아래 선택된 텍스트를 복사하세요:",
+    "drawNow": "자리 랜덤 배치",
+    "copyChart": "복사",
+    "exportCsv": "CSV",
+    "printChart": "인쇄",
+    "settingsAria": "자리배치 설정",
+    "rowsLabel": "줄 수 (행)",
+    "colsLabel": "열 수 (칸)",
+    "decRowsAria": "행 줄이기",
+    "incRowsAria": "행 늘리기",
+    "decColsAria": "열 줄이기",
+    "incColsAria": "열 늘리기",
+    "fillFrontLabel": "앞줄부터 빈틈없이 채우기",
+    "rosterLabel": "참가자 명단 (한 줄에 한 명)",
+    "peopleBadge": "{n}명",
+    "loadSample": "예시",
+    "clearList": "비우기",
+    "undo": "실행 취소",
+    "exclusionTitle": "인접 배제 조건 (선택)",
+    "exclusionHint": "상하좌우 옆자리를 피할 조합 (줄당 한 조, 쉼표 구분)",
+    "exclusionPlaceholder": "김서연, 이도윤",
+    "copiedToast": "자리배치표를 복사했습니다.",
+    "copyFailedToast": "자동 복사 실패. 아래 텍스트를 직접 복사하세요.",
+    "exportedCsvToast": "CSV 파일을 저장했습니다.",
+    "csvRow": "행",
+    "csvCol": "열",
+    "errBadDim": "행과 열은 1~{max} 사이여야 합니다.",
+    "errEmptyRoster": "최소 1명 이상 입력하세요.",
+    "errTooManyPeople": "최대 {max}명까지 지원합니다.",
+    "errTooManyRules": "최대 {max}개 조건까지 지원합니다.",
+    "errNoActiveSeats": "최소 1개의 활성 좌석이 필요합니다.",
+    "errMinOneSeatToast": "최소 1개의 좌석은 남겨두어야 합니다.",
+    "errNoCrypto": "브라우저가 Web Crypto API를 지원하지 않습니다.",
+    "sampleRoster": "김서연\n이도윤\n박지우\n최하준\n정서윤\n강시우\n조민서\n윤예준\n장하은\n임주원"
+  },
+  "es": {
+    "name": "Español",
+    "pastTitle": "Historial de versiones",
+    "pastCurrent": "Versión actual",
+    "pastHint": "Abre una versión fija en otra pestaña con ajustes independientes o descarga el archivo HTML. La versión actual no cambia.",
+    "openPast": "Abrir",
+    "savePast": "Descargar",
+    "pastAll": "Ver todas las versiones",
+    "pastLoading": "Cargando…",
+    "pastEmpty": "No hay versiones anteriores disponibles.",
+    "pastUnavailable": "Comprueba la conexión y vuelve a abrir el historial.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ayuda",
+    "close": "Cerrar",
+    "installApple": "En Safari, toca Compartir → Añadir a pantalla de inicio → Añadir.",
+    "installAndroid": "En Chrome, abre el menú ⋮, elige Instalar o Añadir a la pantalla de inicio y sigue las instrucciones.",
+    "download": "Descargar HTML sin conexión",
+    "browserUpdates": "El navegador busca actualizaciones al abrir la página.",
+    "updates": "Para actualizar la aplicación instalada, pulsa «Buscar e instalar actualizaciones». El cambio se aplicará al volver a abrirla.",
+    "downloadHelp": "Guarda la versión actual como HTML sin conexión. La descarga no actualiza la aplicación instalada. Vuelve a descargar el archivo tras actualizar.",
+    "fixedVersion": "El archivo HTML no se actualiza automáticamente, ni siquiera con conexión. Vuelve a descargarlo para obtener una versión nueva.",
+    "author": "TaiOne suena a Taiwán. Si te gustan estas pequeñas herramientas, espero que también le tomes un poco más de cariño a Taiwán.",
+    "feedback": "Reportar problema / sugerencia / idea",
+    "moreApps": "Más apps de TaiOne ↗",
+    "moreAppsAria": "Más apps de TaiOne (se abre en una nueva pestaña)",
+    "share": "Compartir",
+    "shareCopied": "Enlace copiado.",
+    "shareFailed": "No se pudo compartir ni copiar el enlace.",
+    "clear": "Borrar",
+    "checkUpdate": "Buscar e instalar actualizaciones",
+    "checking": "Buscando…",
+    "latest": "Ya tienes la última versión.",
+    "updated": "La actualización se aplicará la próxima vez que abras la aplicación.",
+    "updateFailed": "No se pudo actualizar. Comprueba la conexión y vuelve a intentarlo.",
+    "appName": "Sorteo de Asientos",
+    "shortName": "Asientos",
+    "guideIntro": "Genera planos de asientos aleatorios para aulas y eventos localmente con Web Crypto, con asientos fijos/pasillos, giro 180° de tarima, reglas de separación e impresión A4.",
+    "perspectiveAria": "Perspectiva de la sala",
+    "viewStudent": "Tarima arriba (alumnos)",
+    "viewTeacher": "Tarima abajo (docente)",
+    "summarySeats": "{seated} ubicados · {seats} puestos activos",
+    "resetLayoutLocks": "Restablecer fijos y pasillos",
+    "podiumLabel": "TARIMA / FRENTE",
+    "aisleLabel": "Pasillo",
+    "emptyLabel": "Vacío",
+    "seatClickHint": "Toca un puesto para fijar persona (◆) o marcar pasillo.",
+    "unseatedNote": "En espera ({n}): {names}",
+    "unseatedPrefix": "En espera",
+    "unresolvedConflictsNote": "{n} par(es) a separar quedaron contiguos.",
+    "manualCopyHint": "Selecciona y copia manualmente:",
+    "drawNow": "Sortear asientos",
+    "copyChart": "Copiar",
+    "exportCsv": "CSV",
+    "printChart": "Imprimir",
+    "settingsAria": "Ajustes del plano",
+    "rowsLabel": "Filas",
+    "colsLabel": "Columnas",
+    "decRowsAria": "Reducir filas",
+    "incRowsAria": "Aumentar filas",
+    "decColsAria": "Reducir columnas",
+    "incColsAria": "Aumentar columnas",
+    "fillFrontLabel": "Llenar primero las filas delanteras",
+    "rosterLabel": "Participantes (uno por línea)",
+    "peopleBadge": "{n}",
+    "loadSample": "Ejemplo",
+    "clearList": "Borrar",
+    "undo": "Deshacer",
+    "exclusionTitle": "Reglas de separación (opcional)",
+    "exclusionHint": "Parejas que no deben sentarse juntas (separadas por comas)",
+    "exclusionPlaceholder": "Mateo, Sofía",
+    "copiedToast": "Plano copiado.",
+    "copyFailedToast": "Copia manual requerida en el cuadro inferior.",
+    "exportedCsvToast": "CSV descargado.",
+    "csvRow": "Fila",
+    "csvCol": "Col",
+    "errBadDim": "Filas y columnas deben ser de 1 a {max}.",
+    "errEmptyRoster": "Introduce al menos 1 participante.",
+    "errTooManyPeople": "Máximo {max} participantes.",
+    "errTooManyRules": "Máximo {max} reglas.",
+    "errNoActiveSeats": "Deja al menos 1 asiento activo.",
+    "errMinOneSeatToast": "Debe quedar al menos 1 asiento activo.",
+    "errNoCrypto": "Web Crypto API no disponible.",
+    "sampleRoster": "Mateo\nSofía\nLucas\nValentina\nLeo\nMartina\nHugo\nLucía\nDaniel\nCamila"
+  },
+  "pt": {
+    "name": "Português",
+    "pastTitle": "Histórico de versões",
+    "pastCurrent": "Versão atual",
+    "pastHint": "Abra uma versão fixa em outra aba com configurações separadas ou baixe o arquivo HTML. A versão atual não muda.",
+    "openPast": "Abrir",
+    "savePast": "Baixar",
+    "pastAll": "Ver todas as versões",
+    "pastLoading": "Carregando…",
+    "pastEmpty": "Não há versões anteriores disponíveis.",
+    "pastUnavailable": "Confira a conexão e abra o histórico novamente.",
+    "language": "Idioma",
+    "auto": "Automático",
+    "help": "Ajuda",
+    "close": "Fechar",
+    "installApple": "No Safari, toque em Compartilhar → Adicionar à Tela de Início → Adicionar.",
+    "installAndroid": "No Chrome, abra o menu ⋮, escolha Instalar ou Adicionar à tela inicial e siga as instruções.",
+    "download": "Baixar HTML para uso offline",
+    "browserUpdates": "O navegador procura atualizações ao abrir a página.",
+    "updates": "Para atualizar o aplicativo instalado, toque em “Verificar e instalar atualizações”. A nova versão será usada na próxima abertura.",
+    "downloadHelp": "Salva a versão atual como HTML offline. O download não atualiza o aplicativo instalado. Baixe o arquivo novamente após atualizar.",
+    "fixedVersion": "O arquivo HTML não se atualiza sozinho, mesmo com internet. Baixe-o novamente para obter uma versão mais recente.",
+    "author": "TaiOne soa como Taiwan. Se você gostar destas pequenas ferramentas, espero que goste um pouquinho mais de Taiwan também.",
+    "feedback": "Relatar problema / sugestão / ideia",
+    "moreApps": "Mais apps de TaiOne ↗",
+    "moreAppsAria": "Mais apps de TaiOne (abre em uma nova aba)",
+    "share": "Compartilhar",
+    "shareCopied": "Link copiado.",
+    "shareFailed": "Não foi possível compartilhar ou copiar o link.",
+    "clear": "Limpar",
+    "checkUpdate": "Verificar e instalar atualizações",
+    "checking": "Verificando…",
+    "latest": "Você já tem a versão mais recente.",
+    "updated": "A nova versão será aplicada na próxima vez que abrir o app.",
+    "updateFailed": "Falha ao atualizar. Confira a conexão e tente novamente.",
+    "appName": "Mapa de Assentos",
+    "shortName": "Assentos",
+    "guideIntro": "Gera mapas de lugares aleatórios para salas de aula e eventos localmente com Web Crypto, lugares fixos/corredores, rotação 180° do palco e impressão A4 limpa.",
+    "perspectiveAria": "Perspetiva da sala",
+    "viewStudent": "Quadro no topo (alunos)",
+    "viewTeacher": "Quadro em baixo (professor)",
+    "summarySeats": "{seated} sentados · {seats} lugares ativos",
+    "resetLayoutLocks": "Limpar fixos e corredores",
+    "podiumLabel": "QUADRO / FRENTE",
+    "aisleLabel": "Corredor",
+    "emptyLabel": "Vazio",
+    "seatClickHint": "Toque num lugar para fixar pessoa (◆) ou marcar corredor.",
+    "unseatedNote": "Lista de espera ({n}): {names}",
+    "unseatedPrefix": "Em espera",
+    "unresolvedConflictsNote": "{n} par(es) de separação não puderam ficar afastados.",
+    "manualCopyHint": "Selecione e copie manualmente:",
+    "drawNow": "Sortear lugares",
+    "copyChart": "Copiar",
+    "exportCsv": "CSV",
+    "printChart": "Imprimir",
+    "settingsAria": "Definições do mapa",
+    "rowsLabel": "Filas",
+    "colsLabel": "Colunas",
+    "decRowsAria": "Diminuir filas",
+    "incRowsAria": "Aumentar filas",
+    "decColsAria": "Diminuir colunas",
+    "incColsAria": "Aumentar colunas",
+    "fillFrontLabel": "Preencher filas da frente primeiro",
+    "rosterLabel": "Participantes (um por linha)",
+    "peopleBadge": "{n}",
+    "loadSample": "Exemplo",
+    "clearList": "Limpar",
+    "undo": "Desfazer",
+    "exclusionTitle": "Regras de afastamento (opcional)",
+    "exclusionHint": "Pares que não devem sentar lado a lado (separados por vírgula)",
+    "exclusionPlaceholder": "Lucas, Beatriz",
+    "copiedToast": "Mapa de assentos copiado.",
+    "copyFailedToast": "Copie manualmente o texto selecionado abaixo.",
+    "exportedCsvToast": "CSV transferido.",
+    "csvRow": "Fila",
+    "csvCol": "Col",
+    "errBadDim": "Filas e colunas devem estar entre 1 e {max}.",
+    "errEmptyRoster": "Insira pelo menos 1 participante.",
+    "errTooManyPeople": "Suporta até {max} participantes.",
+    "errTooManyRules": "Suporta até {max} regras.",
+    "errNoActiveSeats": "Mantenha pelo menos 1 lugar ativo.",
+    "errMinOneSeatToast": "Pelo menos 1 lugar ativo deve permanecer.",
+    "errNoCrypto": "Web Crypto API indisponível.",
+    "sampleRoster": "Lucas\nBeatriz\nGabriel\nMariana\nRafael\nJúlia\nPedro\nAlice\nMiguel\nLaura"
+  },
+  "fr": {
+    "name": "Français",
+    "pastTitle": "Historique des versions",
+    "pastCurrent": "Version actuelle",
+    "pastHint": "Ouvrez une version fixe dans un nouvel onglet avec ses propres réglages ou téléchargez le fichier HTML. La version actuelle reste inchangée.",
+    "openPast": "Ouvrir",
+    "savePast": "Télécharger",
+    "pastAll": "Voir toutes les versions",
+    "pastLoading": "Chargement…",
+    "pastEmpty": "Aucune version antérieure disponible.",
+    "pastUnavailable": "Vérifiez votre connexion et rouvrez l’historique.",
+    "language": "Langue",
+    "auto": "Automatique",
+    "help": "Aide",
+    "close": "Fermer",
+    "installApple": "Dans Safari, touchez Partager → Sur l’écran d’accueil → Ajouter.",
+    "installAndroid": "Dans Chrome, ouvrez le menu ⋮, choisissez Installer ou Ajouter à l’écran d’accueil, puis suivez les instructions.",
+    "download": "Télécharger le fichier HTML hors ligne",
+    "browserUpdates": "Le navigateur recherche les mises à jour à chaque ouverture.",
+    "updates": "Pour mettre à jour l’application installée, choisissez « Rechercher et installer les mises à jour ». La mise à jour prendra effet à la prochaine ouverture.",
+    "downloadHelp": "Enregistre la version actuelle en HTML hors ligne sans mettre à jour l’application installée. Téléchargez à nouveau le fichier après la mise à jour.",
+    "fixedVersion": "Le fichier HTML ne se met jamais à jour automatiquement, même en ligne. Téléchargez-le à nouveau pour obtenir une version plus récente.",
+    "author": "TaiOne se prononce presque comme Taïwan. Si ces petits outils vous plaisent, j’espère qu’ils vous feront aimer Taïwan un peu plus.",
+    "feedback": "Signaler un bug / suggestion / idée",
+    "moreApps": "Plus d’apps de TaiOne ↗",
+    "moreAppsAria": "Plus d’apps de TaiOne (s’ouvre dans un nouvel onglet)",
+    "share": "Partager",
+    "shareCopied": "Lien copié.",
+    "shareFailed": "Impossible de partager ou de copier le lien.",
+    "clear": "Effacer",
+    "checkUpdate": "Rechercher et installer les mises à jour",
+    "checking": "Vérification…",
+    "latest": "La version est à jour.",
+    "updated": "La mise à jour s’appliquera à la prochaine ouverture.",
+    "updateFailed": "Échec de la mise à jour. Vérifiez la connexion et réessayez.",
+    "appName": "Plan de Salle Aléatoire",
+    "shortName": "Plan de Salle",
+    "guideIntro": "Génère localement via Web Crypto des plans de classe et de salle équitables avec places épinglées, allées, inversion 180° du bureau, règles d’éloignement et impression A4.",
+    "perspectiveAria": "Orientation de la salle",
+    "viewStudent": "Estrade en haut (élèves)",
+    "viewTeacher": "Estrade en bas (enseignant)",
+    "summarySeats": "{seated} placés · {seats} places actives",
+    "resetLayoutLocks": "Réinitialiser épingles/allées",
+    "podiumLabel": "TABLEAU / ESTRADE",
+    "aisleLabel": "Allée",
+    "emptyLabel": "Libre",
+    "seatClickHint": "Touchez une place pour épingler (◆) ou marquer une allée.",
+    "unseatedNote": "En attente ({n}) : {names}",
+    "unseatedPrefix": "En attente",
+    "unresolvedConflictsNote": "{n} paire(s) à éloigner restent voisines.",
+    "manualCopyHint": "Sélectionnez et copiez manuellement :",
+    "drawNow": "Tirer les places",
+    "copyChart": "Copier",
+    "exportCsv": "CSV",
+    "printChart": "Imprimer",
+    "settingsAria": "Paramètres du plan",
+    "rowsLabel": "Rangées",
+    "colsLabel": "Colonnes",
+    "decRowsAria": "Réduire les rangées",
+    "incRowsAria": "Augmenter les rangées",
+    "decColsAria": "Réduire les colonnes",
+    "incColsAria": "Augmenter les colonnes",
+    "fillFrontLabel": "Remplir d’abord les premiers rangs",
+    "rosterLabel": "Participants (un par ligne)",
+    "peopleBadge": "{n}",
+    "loadSample": "Exemple",
+    "clearList": "Effacer",
+    "undo": "Annuler",
+    "exclusionTitle": "Règles d’éloignement (optionnel)",
+    "exclusionHint": "Binômes à ne pas placer côte à côte (séparés par virgule)",
+    "exclusionPlaceholder": "Léo, Emma",
+    "copiedToast": "Plan de salle copié.",
+    "copyFailedToast": "Copie auto impossible. Copiez le texte ci-dessous.",
+    "exportedCsvToast": "CSV téléchargé.",
+    "csvRow": "Rang",
+    "csvCol": "Col",
+    "errBadDim": "Rangées et colonnes : entre 1 et {max}.",
+    "errEmptyRoster": "Saisissez au moins 1 participant.",
+    "errTooManyPeople": "Jusqu’à {max} participants pris en charge.",
+    "errTooManyRules": "Jusqu’à {max} règles prises en charge.",
+    "errNoActiveSeats": "Conservez au moins 1 place active.",
+    "errMinOneSeatToast": "Au moins 1 place active est requise.",
+    "errNoCrypto": "Web Crypto API indisponible.",
+    "sampleRoster": "Léo\nEmma\nGabriel\nJade\nRaphaël\nLouise\nArthur\nAlice\nLouis\nChloé"
+  },
+  "de": {
+    "name": "Deutsch",
+    "pastTitle": "Versionsverlauf",
+    "pastCurrent": "Aktuelle Version",
+    "pastHint": "Öffne eine feste Version mit eigenen Einstellungen in einem neuen Tab oder lade die HTML-Datei herunter. Die aktuelle Version bleibt unverändert.",
+    "openPast": "Öffnen",
+    "savePast": "Herunterladen",
+    "pastAll": "Alle Versionen anzeigen",
+    "pastLoading": "Wird geladen…",
+    "pastEmpty": "Keine älteren Versionen verfügbar.",
+    "pastUnavailable": "Prüfe die Internetverbindung und öffne den Versionsverlauf erneut.",
+    "language": "Sprache",
+    "auto": "Automatisch",
+    "help": "Hilfe",
+    "close": "Schließen",
+    "installApple": "In Safari auf Teilen → Zum Home-Bildschirm → Hinzufügen tippen.",
+    "installAndroid": "Öffne in Chrome das Menü ⋮, wähle „Installieren“ oder „Zum Startbildschirm hinzufügen“ und folge den Anweisungen.",
+    "download": "HTML für die Offline-Nutzung laden",
+    "browserUpdates": "Der Browser sucht bei jedem Öffnen nach Updates.",
+    "updates": "Zum Aktualisieren der installierten App „Updates suchen und installieren“ wählen. Die neue Version wird beim nächsten Öffnen aktiv.",
+    "downloadHelp": "Speichert die aktuelle Version als Offline-HTML. Die installierte App bleibt unverändert. Nach einem Update die Datei erneut herunterladen.",
+    "fixedVersion": "Die HTML-Datei wird auch mit Internetverbindung nicht automatisch aktualisiert. Lade sie für eine neuere Version erneut herunter.",
+    "author": "TaiOne klingt wie Taiwan. Wenn dir diese kleinen Helfer gefallen, hoffe ich, dass dir auch Taiwan ein wenig mehr ans Herz wächst.",
+    "feedback": "Problem melden / Vorschlag / Wunsch",
+    "moreApps": "Weitere Apps von TaiOne ↗",
+    "moreAppsAria": "Weitere Apps von TaiOne (öffnet in einem neuen Tab)",
+    "share": "Teilen",
+    "shareCopied": "Link kopiert.",
+    "shareFailed": "Link konnte nicht geteilt oder kopiert werden.",
+    "clear": "Löschen",
+    "checkUpdate": "Updates suchen und installieren",
+    "checking": "Suche läuft…",
+    "latest": "Die Version ist aktuell.",
+    "updated": "Das Update wird beim nächsten Öffnen wirksam.",
+    "updateFailed": "Update fehlgeschlagen. Prüfe die Verbindung und versuche es erneut.",
+    "appName": "Sitzplan-Generator",
+    "shortName": "Sitzplan",
+    "guideIntro": "Erstellt lokal per Web Crypto faire Zufalls-Sitzpläne mit fixierten Plätzen, Gängen, 180°-Pultansicht, Abstandsregeln und sauberem A4-Druck.",
+    "perspectiveAria": "Raumperspektive",
+    "viewStudent": "Pult oben (Schülerblick)",
+    "viewTeacher": "Pult unten (Lehrerblick)",
+    "summarySeats": "{seated} platziert · {seats} aktive Plätze",
+    "resetLayoutLocks": "Pins & Gänge zurücksetzen",
+    "podiumLabel": "TAFEL / PULT",
+    "aisleLabel": "Gang",
+    "emptyLabel": "Frei",
+    "seatClickHint": "Platz antippen zum Fixieren (◆) oder als Gang markieren.",
+    "unseatedNote": "Warteliste ({n}): {names}",
+    "unseatedPrefix": "Warteliste",
+    "unresolvedConflictsNote": "{n} Abstandsregel(n) konnten nicht getrennt werden.",
+    "manualCopyHint": "Text unten manuell kopieren:",
+    "drawNow": "Plätze auslosen",
+    "copyChart": "Kopieren",
+    "exportCsv": "CSV",
+    "printChart": "Drucken",
+    "settingsAria": "Sitzplan-Einstellungen",
+    "rowsLabel": "Reihen",
+    "colsLabel": "Spalten",
+    "decRowsAria": "Reihen verringern",
+    "incRowsAria": "Reihen erhöhen",
+    "decColsAria": "Spalten verringern",
+    "incColsAria": "Spalten erhöhen",
+    "fillFrontLabel": "Vordere Reihen zuerst auffüllen",
+    "rosterLabel": "Teilnehmende (einer pro Zeile)",
+    "peopleBadge": "{n}",
+    "loadSample": "Beispiel",
+    "clearList": "Leeren",
+    "undo": "Rückgängig",
+    "exclusionTitle": "Abstandsregeln (optional)",
+    "exclusionHint": "Paare, die nicht nebeneinander sitzen sollen (kommagetrennt)",
+    "exclusionPlaceholder": "Noah, Mia",
+    "copiedToast": "Sitzplan kopiert.",
+    "copyFailedToast": "Bitte den markierten Text unten kopieren.",
+    "exportedCsvToast": "CSV heruntergeladen.",
+    "csvRow": "Reihe",
+    "csvCol": "Spalte",
+    "errBadDim": "Reihen und Spalten müssen 1–{max} sein.",
+    "errEmptyRoster": "Mindestens 1 Person eingeben.",
+    "errTooManyPeople": "Maximal {max} Personen unterstützt.",
+    "errTooManyRules": "Maximal {max} Regeln unterstützt.",
+    "errNoActiveSeats": "Mindestens 1 aktiver Platz erforderlich.",
+    "errMinOneSeatToast": "Mindestens 1 Platz muss aktiv bleiben.",
+    "errNoCrypto": "Web Crypto API nicht verfügbar.",
+    "sampleRoster": "Noah\nMia\nMatteo\nEmma\nLeon\nHannah\nPaul\nSofia\nElias\nEmilia"
+  },
+  "it": {
+    "name": "Italiano",
+    "pastTitle": "Cronologia versioni",
+    "pastCurrent": "Versione attuale",
+    "pastHint": "Apri una versione fissa in una nuova scheda con impostazioni separate o scarica il file HTML. La versione attuale non cambia.",
+    "openPast": "Apri",
+    "savePast": "Scarica",
+    "pastAll": "Mostra tutte le versioni",
+    "pastLoading": "Caricamento…",
+    "pastEmpty": "Nessuna versione precedente disponibile.",
+    "pastUnavailable": "Controlla la connessione e riapri la cronologia.",
+    "language": "Lingua",
+    "auto": "Automatica",
+    "help": "Guida",
+    "close": "Chiudi",
+    "installApple": "In Safari tocca Condividi → Aggiungi alla schermata Home → Aggiungi.",
+    "installAndroid": "In Chrome, apri il menu ⋮, scegli Installa o Aggiungi a schermata Home e segui le istruzioni.",
+    "download": "Scarica HTML per l’uso offline",
+    "browserUpdates": "Il browser cerca aggiornamenti a ogni apertura.",
+    "updates": "Per aggiornare l’app installata, seleziona «Cerca e installa aggiornamenti». La nuova versione sarà attiva alla prossima apertura.",
+    "downloadHelp": "Salva la versione attuale come HTML offline senza aggiornare l’app installata. Scarica di nuovo il file dopo l’aggiornamento.",
+    "fixedVersion": "Il file HTML non si aggiorna da solo, nemmeno online. Scaricalo di nuovo per ottenere una versione più recente.",
+    "author": "TaiOne suona come Taiwan. Se questi piccoli strumenti ti piacciono, spero che ti facciano amare un po’ di più anche Taiwan.",
+    "feedback": "Segnala problema / suggerimento / idea",
+    "moreApps": "Altre app di TaiOne ↗",
+    "moreAppsAria": "Altre app di TaiOne (si apre in una nuova scheda)",
+    "share": "Condividi",
+    "shareCopied": "Link copiato.",
+    "shareFailed": "Impossibile condividere o copiare il link.",
+    "clear": "Azzera",
+    "checkUpdate": "Cerca e installa aggiornamenti",
+    "checking": "Verifica in corso…",
+    "latest": "Hai già la versione più recente.",
+    "updated": "L’aggiornamento sarà applicato alla prossima apertura.",
+    "updateFailed": "Aggiornamento non riuscito. Verifica la connessione e riprova.",
+    "appName": "Posti Casuali",
+    "shortName": "Posti",
+    "guideIntro": "Genera localmente tramite Web Crypto mappe dei posti casuali per aule ed eventi con posti fissati, corridoi, rotazione 180° della cattedra e stampa A4.",
+    "perspectiveAria": "Prospettiva aula",
+    "viewStudent": "Cattedra in alto (studenti)",
+    "viewTeacher": "Cattedra in basso (docente)",
+    "summarySeats": "{seated} assegnati · {seats} banchi attivi",
+    "resetLayoutLocks": "Azzera blocchi e corridoi",
+    "podiumLabel": "CATTEDRA / FRONTE",
+    "aisleLabel": "Corridoio",
+    "emptyLabel": "Vuoto",
+    "seatClickHint": "Tocca un banco per fissare (◆) o segnare corridoio.",
+    "unseatedNote": "In attesa ({n}): {names}",
+    "unseatedPrefix": "In attesa",
+    "unresolvedConflictsNote": "{n} coppia/e da separare sono rimaste vicine.",
+    "manualCopyHint": "Seleziona e copia manualmente:",
+    "drawNow": "Sorteggia posti",
+    "copyChart": "Copia",
+    "exportCsv": "CSV",
+    "printChart": "Stampa",
+    "settingsAria": "Impostazioni pianta",
+    "rowsLabel": "File",
+    "colsLabel": "Colonne",
+    "decRowsAria": "Riduci file",
+    "incRowsAria": "Aumenta file",
+    "decColsAria": "Riduci colonne",
+    "incColsAria": "Aumenta colonne",
+    "fillFrontLabel": "Riempi prima le file anteriori",
+    "rosterLabel": "Partecipanti (uno per riga)",
+    "peopleBadge": "{n}",
+    "loadSample": "Esempio",
+    "clearList": "Svuota",
+    "undo": "Annulla",
+    "exclusionTitle": "Regole di separazione (opzionale)",
+    "exclusionHint": "Coppie da non far sedere vicine (separate da virgola)",
+    "exclusionPlaceholder": "Leonardo, Sofia",
+    "copiedToast": "Mappa dei posti copiata.",
+    "copyFailedToast": "Copia manualmente il testo selezionato sotto.",
+    "exportedCsvToast": "CSV scaricato.",
+    "csvRow": "Fila",
+    "csvCol": "Col",
+    "errBadDim": "File e colonne devono essere tra 1 e {max}.",
+    "errEmptyRoster": "Inserisci almeno 1 partecipante.",
+    "errTooManyPeople": "Supporta fino a {max} partecipanti.",
+    "errTooManyRules": "Supporta fino a {max} regole.",
+    "errNoActiveSeats": "Mantieni almeno 1 posto attivo.",
+    "errMinOneSeatToast": "Deve restare almeno 1 posto attivo.",
+    "errNoCrypto": "Web Crypto API non disponibile.",
+    "sampleRoster": "Leonardo\nSofia\nFrancesco\nAurora\nTommaso\nGiulia\nEdoardo\nGinevra\nMattia\nAlice"
+  },
+  "ru": {
+    "name": "Русский",
+    "pastTitle": "История версий",
+    "pastCurrent": "Текущая версия",
+    "pastHint": "Откройте версию без автообновлений в новой вкладке с отдельными настройками или скачайте HTML-файл. Текущая версия не изменится.",
+    "openPast": "Открыть",
+    "savePast": "Скачать",
+    "pastAll": "Все версии",
+    "pastLoading": "Загрузка…",
+    "pastEmpty": "Нет доступных предыдущих версий.",
+    "pastUnavailable": "Проверьте подключение и снова откройте историю версий.",
+    "language": "Язык",
+    "auto": "Автоматически",
+    "help": "Справка",
+    "close": "Закрыть",
+    "installApple": "В Safari нажмите «Поделиться» → «На экран Домой» → «Добавить».",
+    "installAndroid": "В Chrome откройте меню ⋮, выберите «Установить» или «Добавить на главный экран» и следуйте инструкциям.",
+    "download": "Скачать HTML для работы офлайн",
+    "browserUpdates": "При каждом открытии браузер проверяет обновления.",
+    "updates": "Чтобы обновить установленное приложение, нажмите «Проверить и установить обновления». Новая версия откроется при следующем запуске.",
+    "downloadHelp": "Сохраните текущую версию в автономный HTML-файл. Скачивание не обновляет установленное приложение. После обновления скачайте файл снова.",
+    "fixedVersion": "HTML-файл не обновляется автоматически даже при подключении к интернету. Чтобы получить новую версию, скачайте файл ещё раз.",
+    "author": "TaiOne созвучно слову «Тайвань». Надеюсь, если вам понравятся эти маленькие инструменты, Тайвань тоже станет вам чуточку ближе.",
+    "feedback": "Сообщить о проблеме / идея / пожелание",
+    "moreApps": "Другие приложения TaiOne ↗",
+    "moreAppsAria": "Другие приложения TaiOne (откроется в новой вкладке)",
+    "share": "Поделиться",
+    "shareCopied": "Ссылка скопирована.",
+    "shareFailed": "Не удалось поделиться или скопировать ссылку.",
+    "clear": "Сброс",
+    "checkUpdate": "Проверить и установить обновления",
+    "checking": "Проверка…",
+    "latest": "У вас последняя версия.",
+    "updated": "Новая версия будет доступна при следующем запуске.",
+    "updateFailed": "Не удалось обновить. Проверьте подключение и повторите попытку.",
+    "appName": "Рассадка мест",
+    "shortName": "Рассадка",
+    "guideIntro": "Честная случайная схема рассадки для классов и мероприятий в браузере через Web Crypto: закрепление мест, проходы, поворот трибуны на 180° и печать A4.",
+    "perspectiveAria": "Ракурс зала",
+    "viewStudent": "Доска сверху (вид учеников)",
+    "viewTeacher": "Доска снизу (вид учителя)",
+    "summarySeats": "Рассажено: {seated} · мест: {seats}",
+    "resetLayoutLocks": "Сбросить бронь и проходы",
+    "podiumLabel": "ДОСКА / СЦЕНА",
+    "aisleLabel": "Проход",
+    "emptyLabel": "Свободно",
+    "seatClickHint": "Нажмите на место, чтобы закрепить (◆) или отметить проход.",
+    "unseatedNote": "Резерв ({n}): {names}",
+    "unseatedPrefix": "Резерв",
+    "unresolvedConflictsNote": "Не удалось рассадить отдельно пар: {n}.",
+    "manualCopyHint": "Скопируйте выделенный текст ниже:",
+    "drawNow": "Перемешать места",
+    "copyChart": "Копировать",
+    "exportCsv": "CSV",
+    "printChart": "Печать",
+    "settingsAria": "Параметры рассадки",
+    "rowsLabel": "Ряды",
+    "colsLabel": "Колонки",
+    "decRowsAria": "Меньше рядов",
+    "incRowsAria": "Больше рядов",
+    "decColsAria": "Меньше колонок",
+    "incColsAria": "Больше колонок",
+    "fillFrontLabel": "Заполнять сначала первые ряды",
+    "rosterLabel": "Участники (по одному в строке)",
+    "peopleBadge": "{n}",
+    "loadSample": "Пример",
+    "clearList": "Очистить",
+    "undo": "Отменить",
+    "exclusionTitle": "Правила рассадки врозь (опц.)",
+    "exclusionHint": "Кто не должен сидеть рядом (через запятую в строке)",
+    "exclusionPlaceholder": "Алексей, Мария",
+    "copiedToast": "Схема рассадки скопирована.",
+    "copyFailedToast": "Скопируйте текст из поля ниже вручную.",
+    "exportedCsvToast": "CSV скачан.",
+    "csvRow": "Ряд",
+    "csvCol": "Кол",
+    "errBadDim": "Ряды и колонки: от 1 до {max}.",
+    "errEmptyRoster": "Введите хотя бы 1 участника.",
+    "errTooManyPeople": "Максимум участников: {max}.",
+    "errTooManyRules": "Максимум правил: {max}.",
+    "errNoActiveSeats": "Оставьте хотя бы 1 активное место.",
+    "errMinOneSeatToast": "Должно остаться хотя бы 1 место.",
+    "errNoCrypto": "Web Crypto API недоступен.",
+    "sampleRoster": "Алексей\nМария\nДмитрий\nАнна\nМаксим\nСофия\nАртём\nВиктория\nИван\nПолина"
+  },
+  "tr": {
+    "name": "Türkçe",
+    "pastTitle": "Sürüm geçmişi",
+    "pastCurrent": "Geçerli sürüm",
+    "pastHint": "Ayarları ayrı tutulan sabit bir sürümü yeni sekmede açın veya HTML dosyasını indirin. Geçerli sürüm değişmez.",
+    "openPast": "Aç",
+    "savePast": "İndir",
+    "pastAll": "Tüm sürümleri göster",
+    "pastLoading": "Yükleniyor…",
+    "pastEmpty": "Önceki sürüm yok.",
+    "pastUnavailable": "Bağlantıyı kontrol edip sürüm geçmişini yeniden açın.",
+    "language": "Dil",
+    "auto": "Otomatik",
+    "help": "Yardım",
+    "close": "Kapat",
+    "installApple": "Safari’de Paylaş → Ana Ekrana Ekle → Ekle seçeneklerine dokunun.",
+    "installAndroid": "Chrome’da ⋮ menüsünü açın, Yükle veya Ana ekrana ekle seçeneğine dokunun ve talimatları izleyin.",
+    "download": "Çevrimdışı HTML dosyasını indir",
+    "browserUpdates": "Tarayıcı her açılışta güncellemeleri denetler.",
+    "updates": "Yüklü uygulamayı güncellemek için “Güncellemeleri denetle ve yükle” seçeneğine dokunun. Yeni sürüm bir sonraki açılışta etkinleşir.",
+    "downloadHelp": "Geçerli sürümü çevrimdışı HTML olarak kaydeder. Yüklü uygulama güncellenmez. Güncellemeden sonra dosyayı yeniden indirin.",
+    "fixedVersion": "HTML dosyası internete bağlıyken bile otomatik olarak güncellenmez. Yeni sürüm için dosyayı yeniden indirin.",
+    "author": "TaiOne, Tayvan gibi okunuyor. Umarım bu küçük araçları beğenir ve Tayvan’ı da biraz daha seversiniz.",
+    "feedback": "Sorun bildir / öneri / yeni uygulama isteği",
+    "moreApps": "TaiOne’un diğer uygulamaları ↗",
+    "moreAppsAria": "TaiOne’un diğer uygulamaları (yeni sekmede açılır)",
+    "share": "Paylaş",
+    "shareCopied": "Bağlantı kopyalandı.",
+    "shareFailed": "Bağlantı paylaşılamadı veya kopyalanamadı.",
+    "clear": "Sıfırla",
+    "checkUpdate": "Güncellemeleri denetle ve yükle",
+    "checking": "Kontrol ediliyor…",
+    "latest": "Sürüm güncel.",
+    "updated": "Güncelleme bir sonraki açılışta uygulanacak.",
+    "updateFailed": "Güncelleme başarısız. Bağlantıyı kontrol edip tekrar deneyin.",
+    "appName": "Rastgele Oturma Planı",
+    "shortName": "Oturma Planı",
+    "guideIntro": "Web Crypto ile tarayıcıda sınıf ve etkinlik oturma planları oluşturur; sabit koltuk/koridor, 180° kürsü görünümü, yan yana oturmama kuralları ve temiz A4 yazdırma sunar.",
+    "perspectiveAria": "Salon bakış açısı",
+    "viewStudent": "Kürsü üstte (öğrenci)",
+    "viewTeacher": "Kürsü altta (öğretmen)",
+    "summarySeats": "{seated} yerleşti · {seats} aktif sıra",
+    "resetLayoutLocks": "Sabitleri ve koridoru sıfırla",
+    "podiumLabel": "TAHTA / KÜRSÜ",
+    "aisleLabel": "Koridor",
+    "emptyLabel": "Boş",
+    "seatClickHint": "Kişiyi sabitlemek (◆) veya koridor yapmak için sıraya dokunun.",
+    "unseatedNote": "Yedek liste ({n}): {names}",
+    "unseatedPrefix": "Yedek",
+    "unresolvedConflictsNote": "{n} ayrı oturtma kuralı tam ayrılamadı.",
+    "manualCopyHint": "Aşağıdaki metni manuel kopyalayın:",
+    "drawNow": "Yerleri dağıt",
+    "copyChart": "Kopyala",
+    "exportCsv": "CSV",
+    "printChart": "Yazdır",
+    "settingsAria": "Oturma planı ayarları",
+    "rowsLabel": "Sıra (satır)",
+    "colsLabel": "Sütun",
+    "decRowsAria": "Satır azalt",
+    "incRowsAria": "Satır artır",
+    "decColsAria": "Sütun azalt",
+    "incColsAria": "Sütun artır",
+    "fillFrontLabel": "Önce ön sıraları doldur",
+    "rosterLabel": "Katılımcılar (her satıra bir isim)",
+    "peopleBadge": "{n}",
+    "loadSample": "Örnek",
+    "clearList": "Temizle",
+    "undo": "Geri al",
+    "exclusionTitle": "Yan yana oturmama (isteğe bağlı)",
+    "exclusionHint": "Bitişik oturmaması gerekenler (virgülle ayırın)",
+    "exclusionPlaceholder": "Kerem, Zeynep",
+    "copiedToast": "Oturma planı kopyalandı.",
+    "copyFailedToast": "Aşağıdaki seçili metni manuel kopyalayın.",
+    "exportedCsvToast": "CSV indirildi.",
+    "csvRow": "Sıra",
+    "csvCol": "Sütun",
+    "errBadDim": "Satır ve sütun 1–{max} arasında olmalıdır.",
+    "errEmptyRoster": "En az 1 katılımcı girin.",
+    "errTooManyPeople": "En fazla {max} katılımcı desteklenir.",
+    "errTooManyRules": "En fazla {max} kural desteklenir.",
+    "errNoActiveSeats": "En az 1 aktif koltuk bırakın.",
+    "errMinOneSeatToast": "En az 1 aktif koltuk kalmalıdır.",
+    "errNoCrypto": "Web Crypto API kullanılamıyor.",
+    "sampleRoster": "Kerem\nZeynep\nMert\nElif\nEmir\nDefne\nCan\nAsya\nEfe\nSelin"
+  },
+  "ar": {
+    "name": "العربية",
+    "pastTitle": "سجل الإصدارات",
+    "pastCurrent": "الإصدار الحالي",
+    "pastHint": "افتح إصدارًا ثابتًا بإعدادات مستقلة في علامة تبويب جديدة أو نزّل ملف HTML. لن يتغير الإصدار الحالي.",
+    "openPast": "فتح",
+    "savePast": "تنزيل",
+    "pastAll": "عرض كل الإصدارات",
+    "pastLoading": "جارٍ التحميل…",
+    "pastEmpty": "لا توجد إصدارات سابقة متاحة.",
+    "pastUnavailable": "تحقق من الاتصال بالإنترنت وافتح سجل الإصدارات مجددًا.",
+    "language": "اللغة",
+    "auto": "تلقائي",
+    "help": "المساعدة",
+    "close": "إغلاق",
+    "installApple": "في Safari اختر مشاركة ← إضافة إلى الشاشة الرئيسية ← إضافة.",
+    "installAndroid": "في Chrome، افتح قائمة ⋮ واختر «تثبيت» أو «إضافة إلى الشاشة الرئيسية»، ثم اتبع التعليمات.",
+    "download": "تنزيل ملف HTML للعمل دون اتصال",
+    "browserUpdates": "يتحقق المتصفح من التحديثات عند كل فتح.",
+    "updates": "لتحديث التطبيق المثبّت، اختر «التحقق من التحديثات وتثبيتها». يسري التحديث عند فتح التطبيق مجددًا.",
+    "downloadHelp": "احفظ الإصدار الحالي كملف HTML للاستخدام دون اتصال. لا يؤدي التنزيل إلى تحديث التطبيق المثبّت. نزّل الملف مجددًا بعد التحديث.",
+    "fixedVersion": "لا يتحدّث ملف HTML تلقائيًا حتى عند الاتصال بالإنترنت. نزّله مرة أخرى للحصول على إصدار أحدث.",
+    "author": "يُشبه نطق TaiOne اسم تايوان. إذا أعجبتك هذه الأدوات الصغيرة، فأتمنى أن تحبّ تايوان أكثر قليلًا أيضًا.",
+    "feedback": "الإبلاغ عن مشكلة / اقتراح / أمنية",
+    "moreApps": "المزيد من تطبيقات TaiOne ↗",
+    "moreAppsAria": "المزيد من تطبيقات TaiOne (يُفتح في علامة تبويب جديدة)",
+    "share": "مشاركة",
+    "shareCopied": "تم نسخ الرابط.",
+    "shareFailed": "تعذّرت مشاركة الرابط أو نسخه.",
+    "clear": "مسح",
+    "checkUpdate": "التحقق من التحديثات وتثبيتها",
+    "checking": "جارٍ التحقّق…",
+    "latest": "لديك أحدث إصدار.",
+    "updated": "سيُطبَّق التحديث عند فتح التطبيق في المرة القادمة.",
+    "updateFailed": "تعذّر التحديث. تحقّق من الاتصال وحاول مجددًا.",
+    "appName": "قرعة المقاعد",
+    "shortName": "قرعة المقاعد",
+    "guideIntro": "ينشئ مخططات جلوس عشوائية عادلة للفصول والفعاليات محليًا عبر Web Crypto مع تثبيت المقاعد والممرات، وتدوير المنصة 180°، وقواعد المباعدة، وطباعة A4 نظيفة.",
+    "perspectiveAria": "زاوية عرض القاعة",
+    "viewStudent": "المنصة بالأعلى (منظور الحضور)",
+    "viewTeacher": "المنصة بالأسفل (منظور المحاضر)",
+    "summarySeats": "تم تسكين {seated} · المقاعد المتاحة {seats}",
+    "resetLayoutLocks": "إعادة ضبط التثبيت والممرات",
+    "podiumLabel": "المنصة / الأمام",
+    "aisleLabel": "ممر",
+    "emptyLabel": "شاغر",
+    "seatClickHint": "اضغط على أي مقعد لتثبيت الشخص (◆) أو تحويله إلى ممر.",
+    "unseatedNote": "قائمة الانتظار ({n}): {names}",
+    "unseatedPrefix": "انتظار",
+    "unresolvedConflictsNote": "تعذر فصل {n} من ثنائيات عدم التجاور.",
+    "manualCopyHint": "حدد النص أدناه وانسخه يدويًا:",
+    "drawNow": "توزيع المقاعد عشوائيًا",
+    "copyChart": "نسخ",
+    "exportCsv": "CSV",
+    "printChart": "طباعة",
+    "settingsAria": "إعدادات المقاعد",
+    "rowsLabel": "الصفوف",
+    "colsLabel": "الأعمدة",
+    "decRowsAria": "تقليل الصفوف",
+    "incRowsAria": "زيادة الصفوف",
+    "decColsAria": "تقليل الأعمدة",
+    "incColsAria": "زيادة الأعمدة",
+    "fillFrontLabel": "ملء الصفوف الأمامية أولًا",
+    "rosterLabel": "المشاركون (اسم في كل سطر)",
+    "peopleBadge": "{n}",
+    "loadSample": "مثال",
+    "clearList": "مسح",
+    "undo": "تراجع",
+    "exclusionTitle": "قواعد عدم التجاور (اختياري)",
+    "exclusionHint": "أشخاص لا يجلسون متجاورين (مفصولين بفاصلة في كل سطر)",
+    "exclusionPlaceholder": "أحمد, سارة",
+    "copiedToast": "تم نسخ مخطط المقاعد.",
+    "copyFailedToast": "تعذر النسخ التلقائي، انسخ النص المحدد أدناه.",
+    "exportedCsvToast": "تم تنزيل ملف CSV.",
+    "csvRow": "صف",
+    "csvCol": "عمود",
+    "errBadDim": "يجب أن تكون الصفوف والأعمدة بين 1 و{max}.",
+    "errEmptyRoster": "أدخل مشاركًا واحدًا على الأقل.",
+    "errTooManyPeople": "يدعم حتى {max} مشارك.",
+    "errTooManyRules": "يدعم حتى {max} قاعدة.",
+    "errNoActiveSeats": "أبقِ مقعدًا نشطًا واحدًا على الأقل.",
+    "errMinOneSeatToast": "يجب الإبقاء على مقعد نشط واحد على الأقل.",
+    "errNoCrypto": "واجهة Web Crypto غير متوفرة.",
+    "sampleRoster": "أحمد\nسارة\nعمر\nليلى\nيوسف\nنور\nكريم\nمريم\nطارق\nهنا"
+  },
+  "hi": {
+    "name": "हिन्दी",
+    "pastTitle": "संस्करण इतिहास",
+    "pastCurrent": "मौजूदा संस्करण",
+    "pastHint": "अलग सेटिंग वाला पुराना संस्करण नए टैब में खोलें या HTML फ़ाइल डाउनलोड करें। यह अपने आप अपडेट नहीं होगा और मौजूदा संस्करण नहीं बदलेगा।",
+    "openPast": "खोलें",
+    "savePast": "डाउनलोड करें",
+    "pastAll": "सभी संस्करण दिखाएँ",
+    "pastLoading": "लोड हो रहा है…",
+    "pastEmpty": "कोई पुराना संस्करण उपलब्ध नहीं है।",
+    "pastUnavailable": "इंटरनेट कनेक्शन जाँचें और इतिहास फिर से खोलें।",
+    "language": "भाषा",
+    "auto": "स्वचालित",
+    "help": "सहायता",
+    "close": "बंद करें",
+    "installApple": "Safari में शेयर करें → होम स्क्रीन पर जोड़ें → जोड़ें पर टैप करें।",
+    "installAndroid": "Chrome में ⋮ मेन्यू खोलें, इंस्टॉल करें या होम स्क्रीन पर जोड़ें चुनें और निर्देशों का पालन करें।",
+    "download": "ऑफ़लाइन इस्तेमाल के लिए HTML डाउनलोड करें",
+    "browserUpdates": "ब्राउज़र हर बार खोलने पर अपडेट जाँचता है।",
+    "updates": "इंस्टॉल किए गए ऐप को अपडेट करने के लिए “अपडेट देखें और इंस्टॉल करें” चुनें। अगली बार खोलने पर नया संस्करण चलेगा।",
+    "downloadHelp": "मौजूदा संस्करण को ऑफ़लाइन HTML फ़ाइल में सहेजें। डाउनलोड से इंस्टॉल किया गया ऐप अपडेट नहीं होगा। अपडेट के बाद फ़ाइल फिर डाउनलोड करें।",
+    "fixedVersion": "इंटरनेट से जुड़े होने पर भी HTML फ़ाइल अपने आप अपडेट नहीं होती। नए संस्करण के लिए इसे दोबारा डाउनलोड करें।",
+    "author": "TaiOne सुनने में ताइवान जैसा लगता है। उम्मीद है कि अगर आपको ये छोटे-छोटे टूल पसंद आएँ, तो ताइवान भी थोड़ा और प्यारा लगेगा।",
+    "feedback": "समस्या रिपोर्ट / सुझाव / नए ऐप का अनुरोध",
+    "moreApps": "TaiOne के अन्य ऐप ↗",
+    "moreAppsAria": "TaiOne के अन्य ऐप (नए टैब में खुलेगा)",
+    "share": "शेयर करें",
+    "shareCopied": "लिंक कॉपी किया गया।",
+    "shareFailed": "लिंक शेयर या कॉपी नहीं किया जा सका।",
+    "clear": "रीसेट",
+    "checkUpdate": "अपडेट देखें और इंस्टॉल करें",
+    "checking": "जाँच जारी है…",
+    "latest": "आपके पास नवीनतम संस्करण है।",
+    "updated": "अगली बार ऐप खोलने पर नया संस्करण लागू होगा।",
+    "updateFailed": "अपडेट नहीं हुआ। कनेक्शन जाँचकर फिर प्रयास करें।",
+    "appName": "सीट आवंटन",
+    "shortName": "सीट आवंटन",
+    "guideIntro": "Web Crypto द्वारा ब्राउज़र में कक्षा और कार्यक्रम के लिए निष्पक्ष रैंडम सीटिंग चार्ट बनाएँ — पिन सीट, गलियारा, 180° मंच दृश्य और साफ़ A4 प्रिंट के साथ।",
+    "perspectiveAria": "कक्ष दृष्टिकोण",
+    "viewStudent": "मंच ऊपर (छात्र दृश्य)",
+    "viewTeacher": "मंच नीचे (शिक्षक दृश्य)",
+    "summarySeats": "{seated} बैठे · {seats} सक्रिय सीटें",
+    "resetLayoutLocks": "पिन व गलियारे रीसेट करें",
+    "podiumLabel": "मंच / सामने",
+    "aisleLabel": "गलियारा",
+    "emptyLabel": "खाली",
+    "seatClickHint": "व्यक्ति पिन करने (◆) या गलियारा बनाने हेतु किसी भी सीट को टैप करें।",
+    "unseatedNote": "प्रतीक्षा सूची ({n}): {names}",
+    "unseatedPrefix": "प्रतीक्षा",
+    "unresolvedConflictsNote": "{n} अलग-बैठाने के नियम पूरी तरह अलग नहीं हो सके।",
+    "manualCopyHint": "नीचे चयनित टेक्स्ट कॉपी करें:",
+    "drawNow": "सीटें रैंडम करें",
+    "copyChart": "कॉपी",
+    "exportCsv": "CSV",
+    "printChart": "प्रिंट",
+    "settingsAria": "सीटिंग सेटिंग्स",
+    "rowsLabel": "पंक्तियाँ",
+    "colsLabel": "स्तंभ",
+    "decRowsAria": "पंक्तियाँ घटाएँ",
+    "incRowsAria": "पंक्तियाँ बढ़ाएँ",
+    "decColsAria": "स्तंभ घटाएँ",
+    "incColsAria": "स्तंभ बढ़ाएँ",
+    "fillFrontLabel": "आगे की पंक्तियाँ पहले भरें",
+    "rosterLabel": "प्रतिभागी (प्रति पंक्ति एक नाम)",
+    "peopleBadge": "{n}",
+    "loadSample": "उदाहरण",
+    "clearList": "साफ़ करें",
+    "undo": "पूर्ववत",
+    "exclusionTitle": "अलग बैठाने के नियम (वैकल्पिक)",
+    "exclusionHint": "जो पास-पास न बैठें (अल्पविराम से अलग करें)",
+    "exclusionPlaceholder": "आरव, अनन्या",
+    "copiedToast": "सीटिंग चार्ट कॉपी हो गया।",
+    "copyFailedToast": "नीचे दिए टेक्स्ट को मैन्युअल कॉपी करें।",
+    "exportedCsvToast": "CSV डाउनलोड हो गई।",
+    "csvRow": "पंक्ति",
+    "csvCol": "स्तंभ",
+    "errBadDim": "पंक्तियाँ और स्तंभ 1–{max} के बीच हों।",
+    "errEmptyRoster": "कम से कम 1 प्रतिभागी लिखें।",
+    "errTooManyPeople": "अधिकतम {max} प्रतिभागी समर्थित हैं।",
+    "errTooManyRules": "अधिकतम {max} नियम समर्थित हैं।",
+    "errNoActiveSeats": "कम से कम 1 सक्रिय सीट रखें।",
+    "errMinOneSeatToast": "कम से कम 1 सक्रिय सीट आवश्यक है।",
+    "errNoCrypto": "Web Crypto API उपलब्ध नहीं है।",
+    "sampleRoster": "आरव\nअनन्या\nविहान\nदिया\nआदित्य\nकाव्या\nरोहन\nमीरा\nकबीर\nइशिता"
+  },
+  "bn": {
+    "name": "বাংলা",
+    "pastTitle": "সংস্করণের ইতিহাস",
+    "pastCurrent": "বর্তমান সংস্করণ",
+    "pastHint": "আলাদা সেটিংসসহ পুরোনো সংস্করণ নতুন ট্যাবে খুলুন বা HTML ফাইল ডাউনলোড করুন। এটি নিজে থেকে আপডেট হবে না এবং বর্তমান সংস্করণ বদলাবে না।",
+    "openPast": "খুলুন",
+    "savePast": "ডাউনলোড",
+    "pastAll": "সব সংস্করণ দেখুন",
+    "pastLoading": "লোড হচ্ছে…",
+    "pastEmpty": "কোনো পুরোনো সংস্করণ নেই।",
+    "pastUnavailable": "ইন্টারনেট সংযোগ দেখে আবার ইতিহাস খুলুন।",
+    "language": "ভাষা",
+    "auto": "স্বয়ংক্রিয়",
+    "help": "সহায়তা",
+    "close": "বন্ধ করুন",
+    "installApple": "Safari-তে শেয়ার → হোম স্ক্রিনে যোগ করুন → যোগ করুন চাপুন।",
+    "installAndroid": "Chrome-এ ⋮ মেনু খুলুন, ইনস্টল করুন বা হোম স্ক্রিনে যোগ করুন বেছে নিন এবং নির্দেশনা অনুসরণ করুন।",
+    "download": "অফলাইনে ব্যবহারের জন্য HTML ডাউনলোড করুন",
+    "browserUpdates": "ব্রাউজার প্রতিবার খোলার সময় আপডেট খোঁজে।",
+    "updates": "ইনস্টল করা অ্যাপ আপডেট করতে “আপডেট খুঁজুন ও ইনস্টল করুন” বেছে নিন। পরের বার খুললে নতুন সংস্করণ চালু হবে।",
+    "downloadHelp": "বর্তমান সংস্করণ অফলাইন HTML ফাইল হিসেবে রাখুন। ডাউনলোড করলে ইনস্টল করা অ্যাপ আপডেট হয় না। আপডেটের পর আবার ডাউনলোড করুন।",
+    "fixedVersion": "ইন্টারনেট সংযোগ থাকলেও HTML ফাইল নিজে থেকে আপডেট হয় না। নতুন সংস্করণের জন্য আবার ডাউনলোড করুন।",
+    "author": "TaiOne নামটি শুনতে তাইওয়ানের মতো। আশা করি এই ছোট ছোট টুলগুলো আপনার ভালো লাগলে তাইওয়ানকেও আরেকটু বেশি ভালো লাগবে।",
+    "feedback": "সমস্যা জানান / পরামর্শ / নতুন অ্যাপের অনুরোধ",
+    "moreApps": "TaiOne-এর অন্যান্য অ্যাপ ↗",
+    "moreAppsAria": "TaiOne-এর অন্যান্য অ্যাপ (নতুন ট্যাবে খুলবে)",
+    "share": "শেয়ার করুন",
+    "shareCopied": "লিঙ্ক কপি হয়েছে।",
+    "shareFailed": "লিঙ্ক শেয়ার বা কপি করা যায়নি।",
+    "clear": "মুছুন",
+    "checkUpdate": "আপডেট খুঁজুন ও ইনস্টল করুন",
+    "checking": "যাচাই চলছে…",
+    "latest": "আপনার কাছে সর্বশেষ সংস্করণ আছে।",
+    "updated": "পরের বার অ্যাপ খুললে নতুন সংস্করণ চালু হবে।",
+    "updateFailed": "আপডেট হয়নি। সংযোগ দেখে আবার চেষ্টা করুন।",
+    "appName": "আসন বিন্যাস লটারি",
+    "shortName": "আসন বিন্যাস",
+    "guideIntro": "Web Crypto দিয়ে ব্রাউজারেই শ্রেণিকক্ষ ও অনুষ্ঠানের নিরপেক্ষ আসন বিন্যাস তৈরি করুন — পিন আসন, করিডোর, ১৮০° মঞ্চ ভিউ এবং পরিচ্ছন্ন A4 প্রিন্টসহ।",
+    "perspectiveAria": "কক্ষের ভিউ",
+    "viewStudent": "মঞ্চ উপরে (শিক্ষার্থী ভিউ)",
+    "viewTeacher": "মঞ্চ নিচে (শিক্ষক ভিউ)",
+    "summarySeats": "{seated} জন বসেছেন · {seats} সক্রিয় আসন",
+    "resetLayoutLocks": "পিন ও করিডোর রিসেট",
+    "podiumLabel": "মঞ্চ / সামনে",
+    "aisleLabel": "করিডোর",
+    "emptyLabel": "খালি",
+    "seatClickHint": "কাউকে পিন করতে (◆) বা করিডোর করতে যেকোনো আসনে ট্যাপ করুন।",
+    "unseatedNote": "অপেক্ষমাণ ({n}): {names}",
+    "unseatedPrefix": "অপেক্ষমাণ",
+    "unresolvedConflictsNote": "{n}টি পাশাপাশি না বসার নিয়ম আলাদা করা যায়নি।",
+    "manualCopyHint": "নিচের নির্বাচিত লেখা কপি করুন:",
+    "drawNow": "আসন লটারি করুন",
+    "copyChart": "কপি",
+    "exportCsv": "CSV",
+    "printChart": "প্রিন্ট",
+    "settingsAria": "আসন সেটিংস",
+    "rowsLabel": "সারি",
+    "colsLabel": "কলাম",
+    "decRowsAria": "সারি কমান",
+    "incRowsAria": "সারি বাড়ান",
+    "decColsAria": "কলাম কমান",
+    "incColsAria": "কলাম বাড়ান",
+    "fillFrontLabel": "সামনের সারি আগে পূরণ করুন",
+    "rosterLabel": "অংশগ্রহণকারী (প্রতি লাইনে একজন)",
+    "peopleBadge": "{n}",
+    "loadSample": "নমুনা",
+    "clearList": "মুছুন",
+    "undo": "পূর্বাবস্থা",
+    "exclusionTitle": "পাশাপাশি না বসার নিয়ম (ঐচ্ছিক)",
+    "exclusionHint": "যারা পাশাপাশি বসবে না (কমা দিয়ে আলাদা করুন)",
+    "exclusionPlaceholder": "আরিফ, নুসরাত",
+    "copiedToast": "আসন তালিকা কপি হয়েছে।",
+    "copyFailedToast": "নিচের লেখাটি ম্যানুয়ালি কপি করুন।",
+    "exportedCsvToast": "CSV ডাউনলোড হয়েছে।",
+    "csvRow": "সারি",
+    "csvCol": "কলাম",
+    "errBadDim": "সারি ও কলাম ১–{max} হতে হবে।",
+    "errEmptyRoster": "অন্তত ১ জনের নাম লিখুন।",
+    "errTooManyPeople": "সর্বোচ্চ {max} জন সমর্থিত।",
+    "errTooManyRules": "সর্বোচ্চ {max}টি নিয়ম সমর্থিত।",
+    "errNoActiveSeats": "অন্তত ১টি সক্রিয় আসন রাখুন।",
+    "errMinOneSeatToast": "অন্তত ১টি সক্রিয় আসন থাকতে হবে।",
+    "errNoCrypto": "Web Crypto API উপলব্ধ নয়।",
+    "sampleRoster": "আরিফ\nনুসরাত\nতানভীর\nসাদিয়া\nরাফি\nমিথিলা\nফারহান\nতাসনিম\nনাবিল\nরাইসা"
+  },
+  "id": {
+    "name": "Bahasa Indonesia",
+    "pastTitle": "Riwayat versi",
+    "pastCurrent": "Versi saat ini",
+    "pastHint": "Buka versi tetap di tab baru dengan pengaturan terpisah atau unduh file HTML. Versi saat ini tidak berubah.",
+    "openPast": "Buka",
+    "savePast": "Unduh",
+    "pastAll": "Tampilkan semua versi",
+    "pastLoading": "Memuat…",
+    "pastEmpty": "Belum ada versi sebelumnya.",
+    "pastUnavailable": "Periksa koneksi internet dan buka kembali riwayat versi.",
+    "language": "Bahasa",
+    "auto": "Otomatis",
+    "help": "Bantuan",
+    "close": "Tutup",
+    "installApple": "Di Safari, ketuk Bagikan → Tambah ke Layar Utama → Tambah.",
+    "installAndroid": "Di Chrome, buka menu ⋮, pilih Instal atau Tambahkan ke layar utama, lalu ikuti petunjuknya.",
+    "download": "Unduh HTML untuk penggunaan offline",
+    "browserUpdates": "Browser memeriksa pembaruan setiap kali dibuka.",
+    "updates": "Untuk memperbarui aplikasi terinstal, pilih “Periksa dan instal pembaruan”. Versi baru berlaku saat aplikasi dibuka kembali.",
+    "downloadHelp": "Simpan versi saat ini sebagai HTML luring. Unduhan tidak memperbarui aplikasi terinstal. Unduh kembali setelah memperbarui aplikasi.",
+    "fixedVersion": "File HTML tidak diperbarui otomatis meskipun terhubung ke internet. Unduh lagi untuk mendapatkan versi yang lebih baru.",
+    "author": "TaiOne terdengar seperti Taiwan. Jika Anda menyukai alat-alat kecil ini, semoga Anda juga makin menyukai Taiwan.",
+    "feedback": "Laporkan masalah / saran / ide aplikasi",
+    "moreApps": "Aplikasi TaiOne lainnya ↗",
+    "moreAppsAria": "Aplikasi TaiOne lainnya (terbuka di tab baru)",
+    "share": "Bagikan",
+    "shareCopied": "Tautan disalin.",
+    "shareFailed": "Tidak dapat membagikan atau menyalin tautan.",
+    "clear": "Hapus",
+    "checkUpdate": "Periksa dan instal pembaruan",
+    "checking": "Memeriksa…",
+    "latest": "Versi sudah terbaru.",
+    "updated": "Pembaruan akan diterapkan saat aplikasi dibuka kembali.",
+    "updateFailed": "Pembaruan gagal. Periksa koneksi dan coba lagi.",
+    "appName": "Acak Tempat Duduk",
+    "shortName": "Tempat Duduk",
+    "guideIntro": "Buat denah tempat duduk kelas & acara secara acak dan adil lewat Web Crypto dengan kursi terkunci, lorong, rotasi podium 180°, aturan pisah duduk, dan cetak A4 rapi.",
+    "perspectiveAria": "Sudut pandang ruangan",
+    "viewStudent": "Podium di atas (siswa)",
+    "viewTeacher": "Podium di bawah (guru)",
+    "summarySeats": "{seated} duduk · {seats} kursi aktif",
+    "resetLayoutLocks": "Reset kunci & lorong",
+    "podiumLabel": "PODIUM / DEPAN",
+    "aisleLabel": "Lorong",
+    "emptyLabel": "Kosong",
+    "seatClickHint": "Ketuk kursi untuk mengunci orang (◆) atau menandai lorong.",
+    "unseatedNote": "Daftar tunggu ({n}): {names}",
+    "unseatedPrefix": "Cadangan",
+    "unresolvedConflictsNote": "{n} aturan pisah duduk tidak dapat dipisahkan.",
+    "manualCopyHint": "Salin teks terpilih di bawah:",
+    "drawNow": "Acak kursi",
+    "copyChart": "Salin",
+    "exportCsv": "CSV",
+    "printChart": "Cetak",
+    "settingsAria": "Pengaturan denah",
+    "rowsLabel": "Baris",
+    "colsLabel": "Kolom",
+    "decRowsAria": "Kurangi baris",
+    "incRowsAria": "Tambah baris",
+    "decColsAria": "Kurangi kolom",
+    "incColsAria": "Tambah kolom",
+    "fillFrontLabel": "Isi baris depan terlebih dahulu",
+    "rosterLabel": "Peserta (satu per baris)",
+    "peopleBadge": "{n}",
+    "loadSample": "Contoh",
+    "clearList": "Hapus",
+    "undo": "Urungkan",
+    "exclusionTitle": "Aturan pisah duduk (opsional)",
+    "exclusionHint": "Pasangan yang tidak duduk bersebelahan (pisahkan koma)",
+    "exclusionPlaceholder": "Budi, Sari",
+    "copiedToast": "Denah kursi disalin.",
+    "copyFailedToast": "Salin teks terpilih di bawah secara manual.",
+    "exportedCsvToast": "CSV diunduh.",
+    "csvRow": "Baris",
+    "csvCol": "Kol",
+    "errBadDim": "Baris dan kolom harus 1–{max}.",
+    "errEmptyRoster": "Masukkan minimal 1 peserta.",
+    "errTooManyPeople": "Mendukung hingga {max} peserta.",
+    "errTooManyRules": "Mendukung hingga {max} aturan.",
+    "errNoActiveSeats": "Sisakan minimal 1 kursi aktif.",
+    "errMinOneSeatToast": "Minimal 1 kursi aktif harus tersisa.",
+    "errNoCrypto": "Web Crypto API tidak tersedia.",
+    "sampleRoster": "Budi\nSari\nRizky\nNadia\nDimas\nPutri\nFajar\nAlya\nRaka\nCitra"
+  },
+  "vi": {
+    "name": "Tiếng Việt",
+    "pastTitle": "Lịch sử phiên bản",
+    "pastCurrent": "Phiên bản hiện tại",
+    "pastHint": "Mở phiên bản cố định trong thẻ mới với cài đặt riêng hoặc tải tệp HTML. Phiên bản hiện tại không thay đổi.",
+    "openPast": "Mở",
+    "savePast": "Tải xuống",
+    "pastAll": "Hiện tất cả phiên bản",
+    "pastLoading": "Đang tải…",
+    "pastEmpty": "Chưa có phiên bản cũ.",
+    "pastUnavailable": "Kiểm tra kết nối rồi mở lại lịch sử phiên bản.",
+    "language": "Ngôn ngữ",
+    "auto": "Tự động",
+    "help": "Hướng dẫn",
+    "close": "Đóng",
+    "installApple": "Trong Safari, chạm Chia sẻ → Thêm vào MH chính → Thêm.",
+    "installAndroid": "Trong Chrome, mở trình đơn ⋮, chọn Cài đặt hoặc Thêm vào màn hình chính rồi làm theo hướng dẫn.",
+    "download": "Tải tệp HTML dùng ngoại tuyến",
+    "browserUpdates": "Trình duyệt kiểm tra cập nhật mỗi khi mở.",
+    "updates": "Để cập nhật ứng dụng đã cài, chọn “Kiểm tra và cài đặt bản cập nhật”. Phiên bản mới có hiệu lực vào lần mở tiếp theo.",
+    "downloadHelp": "Lưu phiên bản hiện tại dưới dạng HTML ngoại tuyến. Việc tải xuống không cập nhật ứng dụng đã cài. Hãy tải lại tệp sau khi cập nhật.",
+    "fixedVersion": "Tệp HTML không tự cập nhật ngay cả khi có mạng. Hãy tải lại để dùng phiên bản mới hơn.",
+    "author": "TaiOne nghe gần giống Taiwan, tên tiếng Anh của Đài Loan. Nếu bạn thích những công cụ nhỏ này, hy vọng bạn cũng sẽ yêu Đài Loan thêm một chút.",
+    "feedback": "Báo lỗi / góp ý / đề xuất ứng dụng",
+    "moreApps": "Ứng dụng khác của TaiOne ↗",
+    "moreAppsAria": "Ứng dụng khác của TaiOne (mở trong thẻ mới)",
+    "share": "Chia sẻ",
+    "shareCopied": "Đã sao chép liên kết.",
+    "shareFailed": "Không thể chia sẻ hoặc sao chép liên kết.",
+    "clear": "Xóa",
+    "checkUpdate": "Kiểm tra và cài đặt bản cập nhật",
+    "checking": "Đang kiểm tra…",
+    "latest": "Bạn đang dùng phiên bản mới nhất.",
+    "updated": "Bản cập nhật sẽ có hiệu lực khi mở ứng dụng lần tới.",
+    "updateFailed": "Không thể cập nhật. Hãy kiểm tra kết nối và thử lại.",
+    "appName": "Xếp chỗ ngẫu nhiên",
+    "shortName": "Xếp chỗ",
+    "guideIntro": "Tạo sơ đồ chỗ ngồi lớp học & sự kiện công bằng ngay trên trình duyệt bằng Web Crypto, hỗ trợ ghim chỗ/lối đi, xoay bục giảng 180°, tách chỗ ngồi cạnh và in A4 gọn đẹp.",
+    "perspectiveAria": "Góc nhìn phòng",
+    "viewStudent": "Bục giảng ở trên (học sinh)",
+    "viewTeacher": "Bục giảng ở dưới (giáo viên)",
+    "summarySeats": "Đã xếp {seated} · {seats} ghế hoạt động",
+    "resetLayoutLocks": "Đặt lại ghim & lối đi",
+    "podiumLabel": "BỤC GIẢNG / PHÍA TRƯỚC",
+    "aisleLabel": "Lối đi",
+    "emptyLabel": "Trống",
+    "seatClickHint": "Chạm vào ghế để ghim người (◆) hoặc đánh dấu lối đi.",
+    "unseatedNote": "Chờ xếp chỗ ({n}): {names}",
+    "unseatedPrefix": "Chờ xếp",
+    "unresolvedConflictsNote": "Còn {n} cặp tránh ngồi cạnh chưa thể tách rời.",
+    "manualCopyHint": "Chọn và sao chép thủ công:",
+    "drawNow": "Xáo trộn chỗ ngồi",
+    "copyChart": "Sao chép",
+    "exportCsv": "CSV",
+    "printChart": "In",
+    "settingsAria": "Cài đặt sơ đồ",
+    "rowsLabel": "Số hàng",
+    "colsLabel": "Số cột",
+    "decRowsAria": "Giảm hàng",
+    "incRowsAria": "Tăng hàng",
+    "decColsAria": "Giảm cột",
+    "incColsAria": "Tăng cột",
+    "fillFrontLabel": "Ưu tiên lấp đầy hàng đầu trước",
+    "rosterLabel": "Danh sách (mỗi dòng một tên)",
+    "peopleBadge": "{n}",
+    "loadSample": "Mẫu",
+    "clearList": "Xóa",
+    "undo": "Hoàn tác",
+    "exclusionTitle": "Quy tắc tránh ngồi cạnh (tùy chọn)",
+    "exclusionHint": "Các cặp không ngồi sát nhau (phân tách bằng dấu phẩy)",
+    "exclusionPlaceholder": "Minh, Lan",
+    "copiedToast": "Đã sao chép sơ đồ chỗ ngồi.",
+    "copyFailedToast": "Hãy sao chép thủ công đoạn văn bản bên dưới.",
+    "exportedCsvToast": "Đã tải CSV.",
+    "csvRow": "Hàng",
+    "csvCol": "Cột",
+    "errBadDim": "Số hàng và cột phải từ 1 đến {max}.",
+    "errEmptyRoster": "Nhập ít nhất 1 người tham gia.",
+    "errTooManyPeople": "Hỗ trợ tối đa {max} người.",
+    "errTooManyRules": "Hỗ trợ tối đa {max} quy tắc.",
+    "errNoActiveSeats": "Hãy giữ ít nhất 1 ghế hoạt động.",
+    "errMinOneSeatToast": "Phải giữ lại ít nhất 1 ghế hoạt động.",
+    "errNoCrypto": "Trình duyệt không hỗ trợ Web Crypto API.",
+    "sampleRoster": "Minh\nLan\nHùng\nThảo\nTuấn\nNgọc\nNam\nLinh\nĐức\nHà"
+  },
+  "th": {
+    "name": "ไทย",
+    "pastTitle": "ประวัติเวอร์ชัน",
+    "pastCurrent": "เวอร์ชันปัจจุบัน",
+    "pastHint": "เปิดเวอร์ชันเก่าที่ไม่อัปเดตอัตโนมัติในแท็บใหม่โดยแยกการตั้งค่า หรือดาวน์โหลดไฟล์ HTML เวอร์ชันปัจจุบันจะไม่เปลี่ยนแปลง",
+    "openPast": "เปิด",
+    "savePast": "ดาวน์โหลด",
+    "pastAll": "แสดงทุกเวอร์ชัน",
+    "pastLoading": "กำลังโหลด…",
+    "pastEmpty": "ไม่มีเวอร์ชันเก่าให้ใช้",
+    "pastUnavailable": "ตรวจสอบการเชื่อมต่อแล้วเปิดประวัติเวอร์ชันอีกครั้ง",
+    "language": "ภาษา",
+    "auto": "อัตโนมัติ",
+    "help": "วิธีใช้",
+    "close": "ปิด",
+    "installApple": "ใน Safari แตะแชร์ → เพิ่มไปยังหน้าจอโฮม → เพิ่ม",
+    "installAndroid": "ใน Chrome ให้เปิดเมนู ⋮ เลือกติดตั้งหรือเพิ่มลงในหน้าจอหลัก แล้วทำตามคำแนะนำ",
+    "download": "ดาวน์โหลด HTML สำหรับใช้ออฟไลน์",
+    "browserUpdates": "เบราว์เซอร์จะตรวจสอบการอัปเดตทุกครั้งที่เปิด",
+    "updates": "หากต้องการอัปเดตแอปที่ติดตั้ง ให้เลือก “ตรวจสอบและติดตั้งการอัปเดต” เวอร์ชันใหม่จะมีผลเมื่อเปิดครั้งถัดไป",
+    "downloadHelp": "บันทึกเวอร์ชันปัจจุบันเป็นไฟล์ HTML ออฟไลน์ การดาวน์โหลดจะไม่อัปเดตแอปที่ติดตั้ง โปรดดาวน์โหลดไฟล์อีกครั้งหลังอัปเดต",
+    "fixedVersion": "ไฟล์ HTML จะไม่อัปเดตอัตโนมัติแม้จะเชื่อมต่ออินเทอร์เน็ต หากต้องการเวอร์ชันใหม่ ให้ดาวน์โหลดอีกครั้ง",
+    "author": "TaiOne ออกเสียงคล้ายกับคำว่าไต้หวัน ถ้าคุณชอบเครื่องมือเล็ก ๆ เหล่านี้ ก็หวังว่าคุณจะชอบไต้หวันมากขึ้นอีกนิดด้วย",
+    "feedback": "แจ้งปัญหา / ข้อเสนอแนะ / ขอแอปใหม่",
+    "moreApps": "แอปอื่น ๆ ของ TaiOne ↗",
+    "moreAppsAria": "แอปอื่น ๆ ของ TaiOne (เปิดในแท็บใหม่)",
+    "share": "แชร์",
+    "shareCopied": "คัดลอกลิงก์แล้ว",
+    "shareFailed": "ไม่สามารถแชร์หรือคัดลอกลิงก์ได้",
+    "clear": "ล้าง",
+    "checkUpdate": "ตรวจสอบและติดตั้งการอัปเดต",
+    "checking": "กำลังตรวจสอบ…",
+    "latest": "คุณใช้เวอร์ชันล่าสุดแล้ว",
+    "updated": "เวอร์ชันใหม่จะมีผลเมื่อเปิดแอปครั้งถัดไป",
+    "updateFailed": "อัปเดตไม่สำเร็จ โปรดตรวจสอบการเชื่อมต่อแล้วลองอีกครั้ง",
+    "appName": "สุ่มผังที่นั่ง",
+    "shortName": "ผังที่นั่ง",
+    "guideIntro": "สร้างผังที่นั่งแบบสุ่มอย่างยุติธรรมสำหรับห้องเรียนและงานกิจกรรมด้วย Web Crypto รองรับปักหมุดที่นั่ง/ทางเดิน กลับมุมมองหน้าห้อง 180° กฎแยกที่นั่งติดกัน และพิมพ์ A4 สะอาดตา",
+    "perspectiveAria": "มุมมองห้อง",
+    "viewStudent": "หน้าห้องอยู่บน (มุมผู้เรียน)",
+    "viewTeacher": "หน้าห้องอยู่ล่าง (มุมผู้สอน)",
+    "summarySeats": "ได้ที่นั่ง {seated} คน · ที่นั่งใช้งาน {seats}",
+    "resetLayoutLocks": "รีเซ็ตหมุดและทางเดิน",
+    "podiumLabel": "หน้าห้อง / เวที",
+    "aisleLabel": "ทางเดิน",
+    "emptyLabel": "ว่าง",
+    "seatClickHint": "แตะที่นั่งเพื่อปักหมุดบุคคล (◆) หรือกำหนดเป็นทางเดิน",
+    "unseatedNote": "รายชื่อสำรอง ({n}): {names}",
+    "unseatedPrefix": "สำรอง",
+    "unresolvedConflictsNote": "มีกฎแยกที่นั่งติดกัน {n} คู่ที่แยกไม่ได้",
+    "manualCopyHint": "คัดลอกข้อความด้านล่างด้วยตนเอง:",
+    "drawNow": "สุ่มผังที่นั่ง",
+    "copyChart": "คัดลอก",
+    "exportCsv": "CSV",
+    "printChart": "พิมพ์",
+    "settingsAria": "ตั้งค่าผังที่นั่ง",
+    "rowsLabel": "จำนวนแถว",
+    "colsLabel": "จำนวนคอลัมน์",
+    "decRowsAria": "ลดแถว",
+    "incRowsAria": "เพิ่มแถว",
+    "decColsAria": "ลดคอลัมน์",
+    "incColsAria": "เพิ่มคอลัมน์",
+    "fillFrontLabel": "เติมแถวหน้าให้เต็มก่อน",
+    "rosterLabel": "รายชื่อผู้เข้าร่วม (บรรทัดละ 1 ชื่อ)",
+    "peopleBadge": "{n} คน",
+    "loadSample": "ตัวอย่าง",
+    "clearList": "ล้าง",
+    "undo": "เลิกทำ",
+    "exclusionTitle": "กฎห้ามนั่งติดกัน (ไม่บังคับ)",
+    "exclusionHint": "คู่ที่ไม่ควรนั่งติดกัน (คั่นด้วยจุลภาคต่อบรรทัด)",
+    "exclusionPlaceholder": "นนท์, มายด์",
+    "copiedToast": "คัดลอกผังที่นั่งแล้ว",
+    "copyFailedToast": "คัดลอกอัตโนมัติไม่ได้ โปรดคัดลอกข้อความด้านล่าง",
+    "exportedCsvToast": "ดาวน์โหลด CSV แล้ว",
+    "csvRow": "แถว",
+    "csvCol": "คอลัมน์",
+    "errBadDim": "แถวและคอลัมน์ต้องอยู่ระหว่าง 1–{max}",
+    "errEmptyRoster": "กรอกผู้เข้าร่วมอย่างน้อย 1 คน",
+    "errTooManyPeople": "รองรับสูงสุด {max} คน",
+    "errTooManyRules": "รองรับสูงสุด {max} กฎ",
+    "errNoActiveSeats": "ต้องเหลือที่นั่งใช้งานอย่างน้อย 1 ที่",
+    "errMinOneSeatToast": "ต้องมีที่นั่งที่ใช้งานได้อย่างน้อย 1 ที่",
+    "errNoCrypto": "เบราว์เซอร์ไม่รองรับ Web Crypto API",
+    "sampleRoster": "นนท์\nมายด์\nภูมิ\nแพรว\nต้น\nฟ้า\nกันต์\nพลอย\nเจ\nออม"
+  }
+};
+
+function matchLanguage(tag) {
+  if (!tag) return;
+  const [base, ...parts] = tag.toLowerCase().replaceAll('_', '-').split('-');
+  if (base === 'zh') {
+    if (parts.includes('hant')) return 'zh-TW';
+    if (parts.includes('hans')) return 'zh-CN';
+    return parts.some(part => ['tw', 'hk', 'mo'].includes(part)) ? 'zh-TW' : 'zh-CN';
+  }
+  if (Object.hasOwn(messages, base)) return base;
+}
+
+function detectLanguage(preferences, language) {
+  const primary = preferences?.[0] || language;
+  return matchLanguage(primary) || 'en';
+}
+
+if (typeof module !== 'undefined') module.exports = { messages, matchLanguage, detectLanguage };
+</script>
+<script>
+'use strict';
+
+(function (root, factory) {
+  if (typeof module === 'object' && module.exports) {
+    module.exports = factory();
+  } else {
+    root.SeatCore = factory();
+  }
+})(typeof globalThis !== 'undefined' ? globalThis : this, function () {
+  const MAX_DIM = 10;
+  const MAX_ROSTER = 200;
+  const MAX_RULES = 150;
+
+  function createCryptoPrng(cryptoObj) {
+    const c = cryptoObj || (typeof globalThis !== 'undefined' ? globalThis.crypto : null);
+    if (!c || typeof c.getRandomValues !== 'function') {
+      const err = new Error('Web Crypto API unavailable');
+      err.code = 'ERR_NO_WEB_CRYPTO';
+      throw err;
+    }
+    const buf = new Uint32Array(256);
+    let idx = buf.length;
+    return function nextUint32() {
+      if (idx >= buf.length) {
+        c.getRandomValues(buf);
+        idx = 0;
+      }
+      return buf[idx++] >>> 0;
+    };
+  }
+
+  function randomIntBelow(maxExclusive, nextU32) {
+    const m = Math.floor(maxExclusive);
+    if (!(m > 1)) return 0;
+    const limit = Math.floor(0x100000000 / m) * m;
+    let r = nextU32() >>> 0;
+    while (r >= limit) {
+      r = nextU32() >>> 0;
+    }
+    return r % m;
+  }
+
+  function shuffleInPlace(arr, nextU32) {
+    for (let i = arr.length - 1; i > 0; i--) {
+      const j = randomIntBelow(i + 1, nextU32);
+      const tmp = arr[i];
+      arr[i] = arr[j];
+      arr[j] = tmp;
+    }
+    return arr;
+  }
+
+  function normalizeDigits(str) {
+    return String(str ?? '')
+      .replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+      .trim();
+  }
+
+  function stripLeadingNumbering(line) {
+    const s = String(line || '').trim();
+    if (!s) return '';
+    // Guard 4-digit years (e.g. "1998. Class"), decimals ("3.14", "3．14"), or ranges ("1-3 Group")
+    if (/^\d{4}[.．)\s]/.test(s)) return s;
+    if (/^\d+[.．]\d/.test(s)) return s;
+    if (/^\d+\s*[-–—~]\s*\d+/.test(s)) return s;
+    const stripped = s.replace(/^(?:#\d+|\(\d+\)|\[\d+\]|\d{1,3}[.)、．:：])\s+/, '')
+                      .replace(/^\d{1,3}[.)、．]\s*(?=[^\d\s.．])/, '');
+    return stripped.trim() || s;
+  }
+
+  function parseRoster(rawText) {
+    const lines = String(rawText ?? '').split(/\r?\n/);
+    const seenCounts = new Map();
+    const items = [];
+    for (const rawLine of lines) {
+      const cleaned = stripLeadingNumbering(rawLine);
+      if (!cleaned) continue;
+      const norm = cleaned.toLowerCase();
+      const occ = (seenCounts.get(norm) || 0) + 1;
+      seenCounts.set(norm, occ);
+      items.push({
+        key: `${norm}#${occ}`,
+        norm,
+        name: cleaned
+      });
+    }
+    return items;
+  }
+
+  function parseExclusions(rawText) {
+    const lines = String(rawText ?? '').split(/\r?\n/);
+    const pairs = [];
+    const seen = new Set();
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed) continue;
+      const parts = trimmed
+        .split(/[,，、/\t;|]+/)
+        .map(x => stripLeadingNumbering(x).toLowerCase())
+        .filter(Boolean);
+      for (let i = 0; i < parts.length; i++) {
+        for (let j = i + 1; j < parts.length; j++) {
+          const a = parts[i];
+          const b = parts[j];
+          if (a === b) continue;
+          const k = a < b ? `${a}\0${b}` : `${b}\0${a}`;
+          if (!seen.has(k)) {
+            seen.add(k);
+            pairs.push([a, b]);
+          }
+        }
+      }
+    }
+    return pairs;
+  }
+
+  function validateSeatSpec(input) {
+    const rStr = normalizeDigits(input.rows);
+    const cStr = normalizeDigits(input.cols);
+    if (!/^\d+$/.test(rStr)) return { ok: false, code: 'ERR_BAD_ROWS', field: 'rows', max: MAX_DIM };
+    if (!/^\d+$/.test(cStr)) return { ok: false, code: 'ERR_BAD_COLS', field: 'cols', max: MAX_DIM };
+    const rows = Number(rStr);
+    const cols = Number(cStr);
+    if (rows < 1 || rows > MAX_DIM) return { ok: false, code: 'ERR_BAD_ROWS', field: 'rows', max: MAX_DIM };
+    if (cols < 1 || cols > MAX_DIM) return { ok: false, code: 'ERR_BAD_COLS', field: 'cols', max: MAX_DIM };
+
+    const roster = parseRoster(input.rosterText);
+    if (roster.length === 0) return { ok: false, code: 'ERR_EMPTY_ROSTER', field: 'roster' };
+    if (roster.length > MAX_ROSTER) return { ok: false, code: 'ERR_TOO_MANY_PEOPLE', field: 'roster', max: MAX_ROSTER };
+
+    const exclusionPairs = parseExclusions(input.exclusionText);
+    if (exclusionPairs.length > MAX_RULES) {
+      return { ok: false, code: 'ERR_TOO_MANY_RULES', field: 'rules', max: MAX_RULES };
+    }
+
+    const blockedSet = new Set();
+    if (input.blockedSeats) {
+      for (const k of input.blockedSeats) {
+        const [r, c] = String(k).split(',').map(Number);
+        if (Number.isInteger(r) && Number.isInteger(c) && r >= 0 && r < rows && c >= 0 && c < cols) {
+          blockedSet.add(`${r},${c}`);
+        }
+      }
+    }
+
+    const totalCells = rows * cols;
+    if (blockedSet.size >= totalCells) {
+      return { ok: false, code: 'ERR_NO_ACTIVE_SEATS', field: 'grid' };
+    }
+
+    const rosterByKey = new Map(roster.map(p => [p.key, p]));
+    const pinnedMap = new Map();
+    const pinnedPeopleKeys = new Set();
+    if (input.pinnedSeats && typeof input.pinnedSeats.entries === 'function') {
+      for (const [seatK, personKey] of input.pinnedSeats.entries()) {
+        const [r, c] = String(seatK).split(',').map(Number);
+        if (!Number.isInteger(r) || !Number.isInteger(c) || r < 0 || r >= rows || c < 0 || c >= cols) continue;
+        const sk = `${r},${c}`;
+        if (blockedSet.has(sk)) continue;
+        if (rosterByKey.has(personKey) && !pinnedPeopleKeys.has(personKey)) {
+          pinnedMap.set(sk, personKey);
+          pinnedPeopleKeys.add(personKey);
+        }
+      }
+    }
+
+    return {
+      ok: true,
+      spec: {
+        rows,
+        cols,
+        roster,
+        exclusionPairs,
+        blockedSet,
+        pinnedMap,
+        fillFrontFirst: input.fillFrontFirst !== false
+      }
+    };
+  }
+
+  function buildForbiddenSet(exclusionPairs) {
+    const set = new Set();
+    for (const [a, b] of exclusionPairs) {
+      set.add(a < b ? `${a}\0${b}` : `${b}\0${a}`);
+    }
+    return set;
+  }
+
+  function isPairForbidden(personA, personB, forbiddenSet) {
+    if (!personA || !personB || forbiddenSet.size === 0) return false;
+    const a = personA.norm;
+    const b = personB.norm;
+    if (a === b) return false;
+    const k = a < b ? `${a}\0${b}` : `${b}\0${a}`;
+    return forbiddenSet.has(k);
+  }
+
+  function listConflicts(grid, rows, cols, forbiddenSet) {
+    const conflicts = [];
+    if (forbiddenSet.size === 0) return conflicts;
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const cur = grid[r][c].person;
+        if (!cur) continue;
+        if (c + 1 < cols && grid[r][c + 1].person) {
+          const right = grid[r][c + 1].person;
+          if (isPairForbidden(cur, right, forbiddenSet)) {
+            conflicts.push({ a: cur.name, b: right.name, seatA: [r, c], seatB: [r, c + 1] });
+          }
+        }
+        if (r + 1 < rows && grid[r + 1][c].person) {
+          const down = grid[r + 1][c].person;
+          if (isPairForbidden(cur, down, forbiddenSet)) {
+            conflicts.push({ a: cur.name, b: down.name, seatA: [r, c], seatB: [r + 1, c] });
+          }
+        }
+      }
+    }
+    return conflicts;
+  }
+
+  function seatConflictScoreAt(grid, rows, cols, r, c, candidatePerson, forbiddenSet) {
+    if (!candidatePerson) return 0;
+    let score = 0;
+    const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    for (const [dr, dc] of dirs) {
+      const nr = r + dr;
+      const nc = c + dc;
+      if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) {
+        const nb = grid[nr][nc].person;
+        if (nb && isPairForbidden(candidatePerson, nb, forbiddenSet)) score++;
+      }
+    }
+    return score;
+  }
+
+  function assignSeats(spec, nextU32) {
+    const { rows, cols, roster, exclusionPairs, blockedSet, pinnedMap, fillFrontFirst } = spec;
+    const forbiddenSet = buildForbiddenSet(exclusionPairs);
+    const rosterByKey = new Map(roster.map(p => [p.key, p]));
+
+    const pinnedPeopleKeys = new Set(pinnedMap.values());
+    const unpinnedPeople = roster.filter(p => !pinnedPeopleKeys.has(p.key));
+
+    const openCoords = [];
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const sk = `${r},${c}`;
+        if (!blockedSet.has(sk) && !pinnedMap.has(sk)) {
+          openCoords.push([r, c]);
+        }
+      }
+    }
+
+    const activeSeatCount = rows * cols - blockedSet.size;
+    const maxAttempts = forbiddenSet.size > 0 ? 24 : 1;
+
+    let bestGrid = null;
+    let bestUnseated = [];
+    let bestConflicts = null;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const grid = [];
+      for (let r = 0; r < rows; r++) {
+        const rowArr = [];
+        for (let c = 0; c < cols; c++) {
+          const sk = `${r},${c}`;
+          const blocked = blockedSet.has(sk);
+          const pinKey = pinnedMap.get(sk);
+          const pinnedPerson = pinKey ? rosterByKey.get(pinKey) || null : null;
+          rowArr.push({
+            r,
+            c,
+            key: sk,
+            blocked,
+            pinned: Boolean(pinnedPerson),
+            person: pinnedPerson
+          });
+        }
+        grid.push(rowArr);
+      }
+
+      const pool = unpinnedPeople.slice();
+      shuffleInPlace(pool, nextU32);
+
+      const seatedPool = pool.slice(0, openCoords.length);
+      const unseated = pool.slice(openCoords.length);
+
+      let chosenCoords;
+      if (fillFrontFirst) {
+        chosenCoords = openCoords.slice(0, seatedPool.length);
+      } else {
+        const shuffledCoords = openCoords.slice();
+        shuffleInPlace(shuffledCoords, nextU32);
+        chosenCoords = shuffledCoords.slice(0, seatedPool.length);
+      }
+
+      for (let i = 0; i < seatedPool.length; i++) {
+        const [r, c] = chosenCoords[i];
+        grid[r][c].person = seatedPool[i];
+      }
+
+      // R263: Bidirectional randomized local swap across unlocked candidate seats
+      if (forbiddenSet.size > 0 && openCoords.length > 1) {
+        const swapPoolCoords = fillFrontFirst ? chosenCoords.slice() : openCoords.slice();
+        for (let pass = 0; pass < 6; pass++) {
+          let improved = false;
+          const idxOrder = swapPoolCoords.map((_, idx) => idx);
+          shuffleInPlace(idxOrder, nextU32);
+
+          for (const idxA of idxOrder) {
+            const [r1, c1] = swapPoolCoords[idxA];
+            const p1 = grid[r1][c1].person;
+            const curA = seatConflictScoreAt(grid, rows, cols, r1, c1, p1, forbiddenSet);
+            const partnerOrder = swapPoolCoords.map((_, idx) => idx);
+            if (curA === 0) continue;
+            shuffleInPlace(partnerOrder, nextU32);
+
+            for (const idxB of partnerOrder) {
+              if (idxA === idxB) continue;
+              const [r2, c2] = swapPoolCoords[idxB];
+              const p2 = grid[r2][c2].person;
+              if (!p1 && !p2) continue;
+
+              const before =
+                seatConflictScoreAt(grid, rows, cols, r1, c1, p1, forbiddenSet) +
+                seatConflictScoreAt(grid, rows, cols, r2, c2, p2, forbiddenSet) -
+                (Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1 && isPairForbidden(p1, p2, forbiddenSet) ? 1 : 0);
+
+              grid[r1][c1].person = p2;
+              grid[r2][c2].person = p1;
+
+              const after =
+                seatConflictScoreAt(grid, rows, cols, r1, c1, p2, forbiddenSet) +
+                seatConflictScoreAt(grid, rows, cols, r2, c2, p1, forbiddenSet) -
+                (Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1 && isPairForbidden(p2, p1, forbiddenSet) ? 1 : 0);
+
+              if (after < before) {
+                improved = true;
+                break;
+              } else {
+                grid[r1][c1].person = p1;
+                grid[r2][c2].person = p2;
+              }
+            }
+          }
+          if (!improved) break;
+        }
+      }
+
+      const conflicts = listConflicts(grid, rows, cols, forbiddenSet);
+      if (!bestConflicts || conflicts.length < bestConflicts.length) {
+        bestGrid = grid;
+        bestUnseated = unseated;
+        bestConflicts = conflicts;
+        if (conflicts.length === 0) break;
+      }
+    }
+
+    const seatedCount = roster.length - bestUnseated.length;
+    return {
+      ok: true,
+      rows,
+      cols,
+      grid: bestGrid,
+      activeSeatCount,
+      blockedCount: blockedSet.size,
+      pinnedCount: pinnedMap.size,
+      seatedCount,
+      unseated: bestUnseated,
+      conflicts: bestConflicts || []
+    };
+  }
+
+  // Oriented matrix according to perspective ('top' = student view facing podium at top; 'bottom' = teacher 180° rotated view)
+  function getOrientedMatrix(result, perspective, labels = {}) {
+    const { rows, cols, grid } = result;
+    const isTeacher = perspective === 'bottom';
+    const aisleLabel = labels.aisle || '—';
+    const emptyLabel = labels.empty || '( )';
+    const out = [];
+
+    for (let vr = 0; vr < rows; vr++) {
+      const r = isTeacher ? rows - 1 - vr : vr;
+      const rowCells = [];
+      for (let vc = 0; vc < cols; vc++) {
+        const c = isTeacher ? cols - 1 - vc : vc;
+        const cell = grid[r][c];
+        rowCells.push({
+          ...cell,
+          displayRow: r + 1,
+          displayCol: c + 1,
+          text: cell.blocked ? aisleLabel : (cell.person ? cell.person.name : emptyLabel)
+        });
+      }
+      out.push(rowCells);
+    }
+    return out;
+  }
+
+  function csvSafeCell(val) {
+    let s = String(val ?? '');
+    if (/^[=+\-@\t\r]/.test(s)) {
+      s = "'" + s;
+    }
+    if (/[",\r\n]/.test(s)) {
+      return '"' + s.replace(/"/g, '""') + '"';
+    }
+    return s;
+  }
+
+  function formatSeatingPlainText(result, perspective, labels = {}) {
+    const lines = [];
+    const podiumLine = `[ ${labels.podium || 'PODIUM'} ]`;
+    if (perspective !== 'bottom') lines.push(podiumLine);
+
+    const matrix = getOrientedMatrix(result, perspective, labels);
+    for (let vr = 0; vr < matrix.length; vr++) {
+      const rNum = matrix[vr][0].displayRow;
+      const rowStr = matrix[vr].map(c => c.text).join('\t');
+      lines.push(`R${rNum}:\t${rowStr}`);
+    }
+
+    if (perspective === 'bottom') lines.push(podiumLine);
+    if (result.unseated && result.unseated.length > 0) {
+      lines.push(`${labels.unseatedPrefix || 'Unseated'}: ${result.unseated.map(p => p.name).join(', ')}`);
+    }
+    return lines.join('\n');
+  }
+
+  function formatSeatingCsv(result, perspective, labels = {}) {
+    const isTeacher = perspective === 'bottom';
+    const matrix = getOrientedMatrix(result, perspective, {
+      aisle: labels.aisle || '—',
+      empty: ''
+    });
+
+    const colHeaders = [''];
+    for (let vc = 0; vc < result.cols; vc++) {
+      const cNum = isTeacher ? result.cols - vc : vc + 1;
+      colHeaders.push(`${labels.colPrefix || 'Col'} ${cNum}`);
+    }
+
+    const rows = [colHeaders.map(csvSafeCell).join(',')];
+    for (let vr = 0; vr < matrix.length; vr++) {
+      const rNum = matrix[vr][0].displayRow;
+      const rowCells = [`${labels.rowPrefix || 'Row'} ${rNum}`, ...matrix[vr].map(cell => cell.text)];
+      rows.push(rowCells.map(csvSafeCell).join(','));
+    }
+
+    if (result.unseated && result.unseated.length > 0) {
+      rows.push([labels.unseatedPrefix || 'Unseated', ...result.unseated.map(p => p.name)].map(csvSafeCell).join(','));
+    }
+
+    return '\uFEFF' + rows.join('\r\n') + '\r\n';
+  }
+
+  function computeGridConflicts(grid, rows, cols, exclusionText) {
+    const pairs = parseExclusions(exclusionText);
+    const forbiddenSet = buildForbiddenSet(pairs);
+    return listConflicts(grid, rows, cols, forbiddenSet);
+  }
+
+  function scoreCandidateSeat(grid, rows, cols, r, c, candidatePerson, exclusionText) {
+    const pairs = parseExclusions(exclusionText);
+    const forbiddenSet = buildForbiddenSet(pairs);
+    return seatConflictScoreAt(grid, rows, cols, r, c, candidatePerson, forbiddenSet);
+  }
+
+  return {
+    MAX_DIM,
+    MAX_ROSTER,
+    MAX_RULES,
+    createCryptoPrng,
+    randomIntBelow,
+    normalizeDigits,
+    stripLeadingNumbering,
+    parseRoster,
+    parseExclusions,
+    validateSeatSpec,
+    assignSeats,
+    computeGridConflicts,
+    scoreCandidateSeat,
+    getOrientedMatrix,
+    csvSafeCell,
+    formatSeatingPlainText,
+    formatSeatingCsv
+  };
+});
+</script>
+<script>
+'use strict';
+
+(() => {
+  const el = id => document.getElementById(id);
+  const langStorageKey = 'seat-draw.language';
+  const prefsStorageKey = 'seat-draw.prefs';
+
+  const languageSelect = el('language');
+  const helpDialog = el('helpDialog');
+  const toast = el('toast');
+
+  const podiumViewGroup = el('podiumViewGroup');
+  const viewStudentBtn = el('viewStudentBtn');
+  const viewTeacherBtn = el('viewTeacherBtn');
+  const seatSummary = el('seatSummary');
+  const resetPinsBtn = el('resetPinsBtn');
+  const conflictNotice = el('conflictNotice');
+  const seatChartSection = el('seatChartSection');
+  const podiumTopBar = el('podiumTopBar');
+  const podiumBottomBar = el('podiumBottomBar');
+  const seatGrid = el('seatGrid');
+  const unseatedBar = el('unseatedBar');
+  const manualCopyBox = el('manualCopyBox');
+  const manualCopyArea = el('manualCopyArea');
+  const validationMsg = el('validationMsg');
+
+  const drawSeatsBtn = el('drawSeatsBtn');
+  const copyChartBtn = el('copyChartBtn');
+  const exportCsvBtn = el('exportCsvBtn');
+  const printChartBtn = el('printChartBtn');
+
+  const settingsPanel = el('settingsPanel');
+  const rowsInput = el('rowsInput');
+  const rowsDec = el('rowsDec');
+  const rowsInc = el('rowsInc');
+  const colsInput = el('colsInput');
+  const colsDec = el('colsDec');
+  const colsInc = el('colsInc');
+  const fillFrontToggle = el('fillFrontToggle');
+  const rosterInput = el('rosterInput');
+  const rosterCountBadge = el('rosterCountBadge');
+  const loadSampleBtn = el('loadSampleBtn');
+  const clearRosterBtn = el('clearRosterBtn');
+  const undoRosterBtn = el('undoRosterBtn');
+  const exclusionInput = el('exclusionInput');
+
+  let toastTimer = 0;
+  function showToast(message, durationMs = 1800) {
+    if (!toast) return;
+    clearTimeout(toastTimer);
+    toast.textContent = String(message ?? '');
+    if (typeof toast.showPopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      try { toast.showPopover(); } catch {}
+    }
+    toast.classList.add('show');
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+      if (typeof toast.hidePopover === 'function') {
+        try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      }
+    }, durationMs);
+  }
+
+  let choice = '';
+  try { choice = matchLanguage(new URLSearchParams(location.search).get('lang')) || ''; } catch {}
+  if (!choice) {
+    try { choice = matchLanguage(localStorage.getItem('archive:seat-draw:v001:' + langStorageKey)) || ''; } catch {}
+  }
+
+  function currentLang() {
+    return choice || detectLanguage(navigator.languages, navigator.language);
+  }
+
+  function T() {
+    return messages[currentLang()] || messages.en;
+  }
+
+  function fmt(template, vars = {}) {
+    return String(template || '').replace(/\{(\w+)\}/g, (_, k) => (vars[k] !== undefined ? String(vars[k]) : `{${k}}`));
+  }
+
+  el('version').textContent = typeof RELEASE === 'string' ? RELEASE : 'v001';
+  languageSelect.add(new Option('', 'auto'));
+  for (const [code, text] of Object.entries(messages)) {
+    languageSelect.add(new Option(text.name, code));
+  }
+
+  let sharedCryptoNext = null;
+  function getCryptoNext() {
+    if (!sharedCryptoNext) sharedCryptoNext = SeatCore.createCryptoPrng(globalThis.crypto);
+    return sharedCryptoNext;
+  }
+
+  let perspective = 'top'; // 'top' | 'bottom'
+  let blockedSeats = new Set(); // "r,c"
+  let pinnedSeats = new Map(); // "r,c" -> personKey
+  let currentResult = null;
+  let isValidState = true;
+  let isUsingSample = true;
+  let rosterBackup = null;
+  let hasUserInteracted = false;
+
+  globalThis.webAppCanReload = () => !hasUserInteracted && isUsingSample && blockedSeats.size === 0 && pinnedSeats.size === 0;
+
+  function setPerspectiveUI(nextView) {
+    perspective = nextView === 'bottom' ? 'bottom' : 'top';
+    viewStudentBtn.setAttribute('aria-checked', perspective === 'top' ? 'true' : 'false');
+    viewTeacherBtn.setAttribute('aria-checked', perspective === 'bottom' ? 'true' : 'false');
+    podiumTopBar.hidden = perspective !== 'top';
+    podiumBottomBar.hidden = perspective !== 'bottom';
+  }
+
+  function loadSafePrefs() {
+    try {
+      const raw = localStorage.getItem('archive:seat-draw:v001:' + prefsStorageKey);
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && typeof p === 'object') {
+          if (typeof p.rows === 'number' && p.rows >= 1 && p.rows <= SeatCore.MAX_DIM) rowsInput.value = String(p.rows);
+          if (typeof p.cols === 'number' && p.cols >= 1 && p.cols <= SeatCore.MAX_DIM) colsInput.value = String(p.cols);
+          if (typeof p.fillFront === 'boolean') fillFrontToggle.checked = p.fillFront;
+          if (p.perspective === 'top' || p.perspective === 'bottom') setPerspectiveUI(p.perspective);
+        }
+      }
+    } catch {}
+    rosterInput.value = T().sampleRoster;
+    isUsingSample = true;
+  }
+
+  function saveSafePrefs() {
+    const r = Number(SeatCore.normalizeDigits(rowsInput.value));
+    const c = Number(SeatCore.normalizeDigits(colsInput.value));
+    try {
+      localStorage.setItem('archive:seat-draw:v001:' + prefsStorageKey, JSON.stringify({
+        schemaVersion: 1,
+        rows: Number.isInteger(r) && r >= 1 && r <= SeatCore.MAX_DIM ? r : 3,
+        cols: Number.isInteger(c) && c >= 1 && c <= SeatCore.MAX_DIM ? c : 4,
+        fillFront: fillFrontToggle.checked,
+        perspective
+      }));
+    } catch {}
+  }
+
+  function syncStepperButtons() {
+    const rStr = SeatCore.normalizeDigits(rowsInput.value);
+    const cStr = SeatCore.normalizeDigits(colsInput.value);
+    const rVal = /^\d+$/.test(rStr) ? Number(rStr) : NaN;
+    const cVal = /^\d+$/.test(cStr) ? Number(cStr) : NaN;
+    rowsDec.disabled = Number.isInteger(rVal) && rVal <= 1;
+    rowsInc.disabled = Number.isInteger(rVal) && rVal >= SeatCore.MAX_DIM;
+    colsDec.disabled = Number.isInteger(cVal) && cVal <= 1;
+    colsInc.disabled = Number.isInteger(cVal) && cVal >= SeatCore.MAX_DIM;
+  }
+
+  function updateRosterBadge() {
+    const items = SeatCore.parseRoster(rosterInput.value);
+    rosterCountBadge.textContent = fmt(T().peopleBadge, { n: items.length });
+    clearRosterBtn.disabled = !rosterInput.value.trim();
+  }
+
+  function describeValidationError(res) {
+    const t = T();
+    switch (res.code) {
+      case 'ERR_BAD_ROWS':
+      case 'ERR_BAD_COLS':
+        return fmt(t.errBadDim, { max: res.max });
+      case 'ERR_EMPTY_ROSTER':
+        return t.errEmptyRoster;
+      case 'ERR_TOO_MANY_PEOPLE':
+        return fmt(t.errTooManyPeople, { max: res.max });
+      case 'ERR_TOO_MANY_RULES':
+        return fmt(t.errTooManyRules, { max: res.max });
+      case 'ERR_NO_ACTIVE_SEATS':
+      default:
+        return t.errNoActiveSeats;
+    }
+  }
+
+  function onSeatCellClick(cell) {
+    if (!isValidState || !currentResult) return;
+    const t = T();
+    hasUserInteracted = true;
+    const sk = cell.key;
+    const totalCells = currentResult.rows * currentResult.cols;
+
+    if (cell.blocked) {
+      // Aisle -> Normal seat (auto-seat first waitlisted person if any)
+      blockedSeats.delete(sk);
+      pinnedSeats.delete(sk);
+      cell.blocked = false;
+      cell.pinned = false;
+      cell.person = null;
+      currentResult.activeSeatCount++;
+      currentResult.blockedCount--;
+      if (currentResult.unseated && currentResult.unseated.length > 0) {
+        cell.person = currentResult.unseated.shift();
+        currentResult.seatedCount++;
+      }
+      currentResult.conflicts = SeatCore.computeGridConflicts(
+        currentResult.grid,
+        currentResult.rows,
+        currentResult.cols,
+        exclusionInput.value
+      );
+      renderSeatingChart();
+      return;
+    }
+
+    if (cell.person && !cell.pinned) {
+      // Occupied unlocked -> Pin person here
+      pinnedSeats.set(sk, cell.person.key);
+      cell.pinned = true;
+      currentResult.pinnedCount = pinnedSeats.size;
+      renderSeatingChart();
+      return;
+    }
+
+    // Either pinned occupied OR empty normal desk -> try marking as Aisle (unless last active seat)
+    const activeRemaining = totalCells - blockedSeats.size;
+    if (activeRemaining <= 1) {
+      if (cell.pinned) {
+        pinnedSeats.delete(sk);
+        cell.pinned = false;
+        currentResult.pinnedCount = pinnedSeats.size;
+        renderSeatingChart();
+      } else {
+        showToast(t.errMinOneSeatToast);
+      }
+      return;
+    }
+
+    // If marking an occupied seat as aisle, relocate person to the lowest-conflict empty active desk (or waitlist)
+    const displacedPerson = cell.person;
+    pinnedSeats.delete(sk);
+    blockedSeats.add(sk);
+    cell.blocked = true;
+    cell.pinned = false;
+    cell.person = null;
+    currentResult.pinnedCount = pinnedSeats.size;
+    currentResult.blockedCount = blockedSeats.size;
+    currentResult.activeSeatCount = totalCells - blockedSeats.size;
+
+    if (displacedPerson) {
+      let bestTarget = null;
+      let bestScore = Infinity;
+      for (let r = 0; r < currentResult.rows; r++) {
+        for (let c = 0; c < currentResult.cols; c++) {
+          const target = currentResult.grid[r][c];
+          if (!target.blocked && !target.person) {
+            const sc = SeatCore.scoreCandidateSeat(
+              currentResult.grid,
+              currentResult.rows,
+              currentResult.cols,
+              r,
+              c,
+              displacedPerson,
+              exclusionInput.value
+            );
+            if (sc < bestScore) {
+              bestScore = sc;
+              bestTarget = target;
+              if (sc === 0) break;
+            }
+          }
+        }
+        if (bestScore === 0) break;
+      }
+      if (bestTarget) {
+        bestTarget.person = displacedPerson;
+      } else {
+        currentResult.unseated.push(displacedPerson);
+        currentResult.seatedCount = Math.max(0, currentResult.seatedCount - 1);
+      }
+    }
+
+    currentResult.conflicts = SeatCore.computeGridConflicts(
+      currentResult.grid,
+      currentResult.rows,
+      currentResult.cols,
+      exclusionInput.value
+    );
+    renderSeatingChart();
+  }
+
+  function renderSeatingChart() {
+    const t = T();
+    seatGrid.replaceChildren();
+
+    const hasCustomMasks = blockedSeats.size > 0 || pinnedSeats.size > 0;
+    resetPinsBtn.hidden = !hasCustomMasks;
+    seatChartSection.classList.toggle('is-dimmed', !isValidState);
+
+    if (!isValidState || !currentResult) {
+      seatSummary.textContent = '—';
+      conflictNotice.hidden = true;
+      unseatedBar.hidden = true;
+      drawSeatsBtn.disabled = true;
+      copyChartBtn.disabled = true;
+      exportCsvBtn.disabled = true;
+      printChartBtn.disabled = true;
+      return;
+    }
+
+    drawSeatsBtn.disabled = false;
+    copyChartBtn.disabled = false;
+    exportCsvBtn.disabled = false;
+    printChartBtn.disabled = false;
+
+    seatSummary.textContent = fmt(t.summarySeats, {
+      seated: currentResult.seatedCount,
+      seats: currentResult.activeSeatCount
+    });
+
+    if (currentResult.conflicts && currentResult.conflicts.length > 0) {
+      conflictNotice.textContent = fmt(t.unresolvedConflictsNote, { n: currentResult.conflicts.length });
+      conflictNotice.hidden = false;
+    } else {
+      conflictNotice.hidden = true;
+    }
+
+    if (currentResult.unseated && currentResult.unseated.length > 0) {
+      unseatedBar.textContent = fmt(t.unseatedNote, {
+        n: currentResult.unseated.length,
+        names: currentResult.unseated.map(p => p.name).join(', ')
+      });
+      unseatedBar.hidden = false;
+    } else {
+      unseatedBar.hidden = true;
+    }
+
+    seatGrid.style.gridTemplateColumns = `repeat(${currentResult.cols}, minmax(68px, 1fr))`;
+
+    const matrix = SeatCore.getOrientedMatrix(currentResult, perspective, {
+      aisle: t.aisleLabel,
+      empty: t.emptyLabel
+    });
+
+    const frag = document.createDocumentFragment();
+    for (let vr = 0; vr < matrix.length; vr++) {
+      for (let vc = 0; vc < matrix[vr].length; vc++) {
+        const cellMeta = matrix[vr][vc];
+        const origCell = currentResult.grid[cellMeta.r][cellMeta.c];
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let cls = 'seat-cell';
+        if (origCell.blocked) cls += ' is-aisle';
+        else if (origCell.pinned) cls += ' is-pinned';
+        else if (!origCell.person) cls += ' is-empty-desk';
+        btn.className = cls;
+
+        const coord = document.createElement('span');
+        coord.className = 'seat-coord';
+        coord.dir = 'ltr';
+        const coordStr = `${cellMeta.displayRow}-${cellMeta.displayCol}`;
+        coord.textContent = origCell.pinned ? `◆ ${coordStr}` : coordStr;
+
+        const label = document.createElement('span');
+        label.className = 'seat-person';
+        label.textContent = origCell.blocked
+          ? t.aisleLabel
+          : (origCell.person ? origCell.person.name : t.emptyLabel);
+
+        btn.setAttribute('aria-label', `${coordStr}: ${label.textContent}`);
+        btn.onclick = () => onSeatCellClick(origCell);
+
+        btn.append(coord, label);
+        frag.append(btn);
+      }
+    }
+    seatGrid.append(frag);
+  }
+
+  function runDraw(recordInteraction = true) {
+    manualCopyBox.hidden = true;
+    syncStepperButtons();
+    updateRosterBadge();
+
+    rowsInput.removeAttribute('aria-invalid');
+    colsInput.removeAttribute('aria-invalid');
+    rosterInput.removeAttribute('aria-invalid');
+    exclusionInput.removeAttribute('aria-invalid');
+
+    const v = SeatCore.validateSeatSpec({
+      rows: rowsInput.value,
+      cols: colsInput.value,
+      rosterText: rosterInput.value,
+      exclusionText: exclusionInput.value,
+      blockedSeats,
+      pinnedSeats,
+      fillFrontFirst: fillFrontToggle.checked
+    });
+
+    if (!v.ok) {
+      isValidState = false;
+      currentResult = null;
+      if (v.field === 'rows') rowsInput.setAttribute('aria-invalid', 'true');
+      if (v.field === 'cols') colsInput.setAttribute('aria-invalid', 'true');
+      if (v.field === 'roster') rosterInput.setAttribute('aria-invalid', 'true');
+      if (v.field === 'rules') exclusionInput.setAttribute('aria-invalid', 'true');
+      validationMsg.textContent = describeValidationError(v);
+      validationMsg.hidden = false;
+      renderSeatingChart();
+      return;
+    }
+
+    // Keep pruned sets synchronized with current grid & roster
+    blockedSeats = v.spec.blockedSet;
+    pinnedSeats = v.spec.pinnedMap;
+
+    if (recordInteraction) hasUserInteracted = true;
+
+    let res;
+    try {
+      res = SeatCore.assignSeats(v.spec, getCryptoNext());
+    } catch (err) {
+      if (err && err.code === 'ERR_NO_WEB_CRYPTO') {
+        isValidState = false;
+        currentResult = null;
+        validationMsg.textContent = T().errNoCrypto;
+        validationMsg.hidden = false;
+        renderSeatingChart();
+      }
+      return;
+    }
+
+    isValidState = true;
+    currentResult = res;
+    validationMsg.hidden = true;
+    validationMsg.textContent = '';
+    saveSafePrefs();
+    renderSeatingChart();
+  }
+
+  // R151 / R189 / R259: Three-tier honest copy
+  let activeCopySeq = 0;
+  async function copyTextHonest(textToCopy, successMsg) {
+    const t = T();
+    const str = String(textToCopy ?? '');
+    if (!str) return false;
+    const mySeq = ++activeCopySeq;
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        await navigator.clipboard.writeText(str);
+        if (mySeq !== activeCopySeq) return false;
+        manualCopyBox.hidden = true;
+        showToast(successMsg || t.copiedToast);
+        return true;
+      } catch {
+        if (mySeq !== activeCopySeq) return false;
+      }
+    }
+
+    const prevFocus = document.activeElement;
+    let execOk = false;
+    try {
+      const area = document.createElement('textarea');
+      area.value = str;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.top = '0';
+      area.style.left = '0';
+      area.style.opacity = '0';
+      document.body.append(area);
+      area.focus();
+      area.select();
+      area.setSelectionRange(0, area.value.length);
+      execOk = document.execCommand('copy') === true;
+      area.remove();
+      if (prevFocus && typeof prevFocus.focus === 'function') {
+        try { prevFocus.focus(); } catch {}
+      }
+    } catch {
+      execOk = false;
+    }
+
+    if (mySeq !== activeCopySeq) return false;
+    if (execOk) {
+      manualCopyBox.hidden = true;
+      showToast(successMsg || t.copiedToast);
+      return true;
+    }
+
+    manualCopyArea.value = str;
+    manualCopyBox.hidden = false;
+    try {
+      manualCopyArea.focus();
+      manualCopyArea.select();
+    } catch {}
+    showToast(t.copyFailedToast, 2600);
+    return false;
+  }
+
+  function translate() {
+    const code = currentLang();
+    const t = messages[code] || messages.en;
+    document.documentElement.lang = code;
+    document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
+    document.title = t.appName;
+
+    const appleTitle = document.querySelector('meta[name="apple-mobile-web-app-title"]');
+    if (appleTitle) appleTitle.setAttribute('content', t.shortName || t.appName);
+
+    const manifestLink = el('manifestLink');
+    if (manifestLink && location.protocol !== 'file:') {
+      manifestLink.setAttribute('href', code === 'en' ? './manifest.webmanifest' : `./manifest-${code}.webmanifest`);
+    }
+
+    languageSelect.options[0].textContent = t.auto;
+    languageSelect.value = choice || 'auto';
+
+    el('language').setAttribute('aria-label', t.language);
+    el('help').setAttribute('aria-label', t.help);
+    el('close').setAttribute('aria-label', t.close);
+    el('share').setAttribute('aria-label', t.share);
+    rowsDec.setAttribute('aria-label', t.decRowsAria);
+    rowsInc.setAttribute('aria-label', t.incRowsAria);
+    colsDec.setAttribute('aria-label', t.decColsAria);
+    colsInc.setAttribute('aria-label', t.incColsAria);
+    if (settingsPanel && t.settingsAria) settingsPanel.setAttribute('aria-label', t.settingsAria);
+    if (podiumViewGroup && t.perspectiveAria) podiumViewGroup.setAttribute('aria-label', t.perspectiveAria);
+    exclusionInput.setAttribute('placeholder', t.exclusionPlaceholder || '');
+
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const key = node.dataset.text;
+      if (t[key]) node.textContent = t[key];
+    }
+
+    if (isUsingSample && pinnedSeats.size === 0) {
+      rosterInput.value = t.sampleRoster;
+      updateRosterBadge();
+      runDraw(false);
+    } else if (!currentResult) {
+      runDraw(false);
+    } else {
+      updateRosterBadge();
+      if (!isValidState) {
+        const v = SeatCore.validateSeatSpec({
+          rows: rowsInput.value,
+          cols: colsInput.value,
+          rosterText: rosterInput.value,
+          exclusionText: exclusionInput.value,
+          blockedSeats,
+          pinnedSeats,
+          fillFrontFirst: fillFrontToggle.checked
+        });
+        if (!v.ok) validationMsg.textContent = describeValidationError(v);
+      }
+      renderSeatingChart();
+    }
+
+    const moreApps = el('moreApps');
+    if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
+    const fb = el('feedback');
+    if (fb && location.protocol !== 'file:') {
+      const ver = typeof RELEASE === 'string' ? RELEASE : '';
+      const params = new URLSearchParams({ app: 'seat-draw', v: ver, lang: code });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+  }
+
+  languageSelect.onchange = () => {
+    choice = matchLanguage(languageSelect.value) || '';
+    try {
+      if (choice) localStorage.setItem('archive:seat-draw:v001:' + langStorageKey, choice);
+      else localStorage.removeItem('archive:seat-draw:v001:' + langStorageKey);
+    } catch {}
+    if (location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.delete('lang');
+      history.replaceState(null, '', url);
+    }
+    translate();
+  };
+
+  window.addEventListener('languagechange', () => {
+    if (!choice) translate();
+  });
+
+  el('help').onclick = () => helpDialog.showModal();
+
+  // R053 / R242: Share clean URL only (never leak classroom roster)
+  el('share').onclick = async () => {
+    const t = T();
+    const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
+    const text = t.appName;
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share(url ? { title: t.appName, text, url } : { title: t.appName, text });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
+      }
+    }
+    await copyTextHonest(url ? `${text}\n${url}` : text, t.shareCopied);
+  };
+
+  for (const btn of [viewStudentBtn, viewTeacherBtn]) {
+    btn.onclick = () => {
+      if (btn.dataset.view === perspective) return;
+      hasUserInteracted = true;
+      setPerspectiveUI(btn.dataset.view);
+      saveSafePrefs();
+      renderSeatingChart();
+    };
+  }
+
+  resetPinsBtn.onclick = () => {
+    blockedSeats.clear();
+    pinnedSeats.clear();
+    hasUserInteracted = true;
+    runDraw(true);
+  };
+
+  drawSeatsBtn.onclick = () => runDraw(true);
+
+  copyChartBtn.onclick = () => {
+    if (!isValidState || !currentResult) return;
+    const t = T();
+    const plain = SeatCore.formatSeatingPlainText(currentResult, perspective, {
+      podium: t.podiumLabel,
+      aisle: t.aisleLabel,
+      empty: t.emptyLabel,
+      unseatedPrefix: t.unseatedPrefix
+    });
+    copyTextHonest(plain);
+  };
+
+  exportCsvBtn.onclick = () => {
+    if (!isValidState || !currentResult) return;
+    const t = T();
+    const csv = SeatCore.formatSeatingCsv(currentResult, perspective, {
+      rowPrefix: t.csvRow,
+      colPrefix: t.csvCol,
+      aisle: t.aisleLabel,
+      unseatedPrefix: t.unseatedPrefix
+    });
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `seating-chart-${currentResult.rows}x${currentResult.cols}.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+    showToast(t.exportedCsvToast);
+  };
+
+  printChartBtn.onclick = () => {
+    if (!isValidState || !currentResult) return;
+    if (typeof window.print === 'function') window.print();
+  };
+
+  function adjustDim(inputEl, delta) {
+    const norm = SeatCore.normalizeDigits(inputEl.value);
+    const cur = /^\d+$/.test(norm) ? Number(norm) : 3;
+    const next = Math.min(SeatCore.MAX_DIM, Math.max(1, cur + delta));
+    inputEl.value = String(next);
+    runDraw(true);
+  }
+
+  rowsDec.onclick = () => adjustDim(rowsInput, -1);
+  rowsInc.onclick = () => adjustDim(rowsInput, 1);
+  colsDec.onclick = () => adjustDim(colsInput, -1);
+  colsInc.onclick = () => adjustDim(colsInput, 1);
+
+  rowsInput.addEventListener('input', () => runDraw(true));
+  colsInput.addEventListener('input', () => runDraw(true));
+  fillFrontToggle.onchange = () => runDraw(true);
+
+  rosterInput.addEventListener('input', () => {
+    hasUserInteracted = true;
+    isUsingSample = false;
+    rosterBackup = null;
+    undoRosterBtn.hidden = true;
+    runDraw(true);
+  });
+
+  exclusionInput.addEventListener('input', () => {
+    hasUserInteracted = true;
+    runDraw(true);
+  });
+
+  loadSampleBtn.onclick = () => {
+    hasUserInteracted = true;
+    if (!isUsingSample && rosterInput.value.trim()) {
+      rosterBackup = {
+        roster: rosterInput.value,
+        exclusions: exclusionInput.value,
+        blocked: [...blockedSeats],
+        pinned: [...pinnedSeats.entries()],
+        wasSample: false
+      };
+      undoRosterBtn.hidden = false;
+    } else if (!(rosterBackup && !rosterBackup.wasSample)) {
+      rosterBackup = null;
+      undoRosterBtn.hidden = true;
+    }
+    blockedSeats.clear();
+    pinnedSeats.clear();
+    rosterInput.value = T().sampleRoster;
+    exclusionInput.value = '';
+    isUsingSample = true;
+    runDraw(true);
+  };
+
+  clearRosterBtn.onclick = () => {
+    if (!rosterInput.value.trim()) return;
+    hasUserInteracted = true;
+    rosterBackup = {
+      roster: rosterInput.value,
+      exclusions: exclusionInput.value,
+      blocked: [...blockedSeats],
+      pinned: [...pinnedSeats.entries()],
+      wasSample: isUsingSample
+    };
+    pinnedSeats.clear();
+    rosterInput.value = '';
+    isUsingSample = false;
+    undoRosterBtn.hidden = false;
+    runDraw(true);
+  };
+
+  undoRosterBtn.onclick = () => {
+    if (!rosterBackup) return;
+    rosterInput.value = rosterBackup.roster;
+    exclusionInput.value = rosterBackup.exclusions || '';
+    blockedSeats = new Set(rosterBackup.blocked || []);
+    pinnedSeats = new Map(rosterBackup.pinned || []);
+    isUsingSample = rosterBackup.wasSample;
+    rosterBackup = null;
+    undoRosterBtn.hidden = true;
+    runDraw(true);
+  };
+
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Space' || e.repeat) return;
+    if (helpDialog.open) return;
+    const tag = document.activeElement ? document.activeElement.tagName : '';
+    if (['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON', 'SUMMARY', 'A'].includes(tag)) return;
+    if (!drawSeatsBtn.disabled) {
+      e.preventDefault();
+      runDraw(true);
+    }
+  });
+
+  loadSafePrefs();
+  translate();
+})();
+</script>
+<script>
+(function enableDownload() {
+  if (!/^https?:$/.test(location.protocol)) return;
+  const link = document.createElement('a');
+  link.href = location.pathname;
+  link.download = 'seat-draw-' + RELEASE + '.html';
+  link.dataset.text = 'download';
+  link.textContent = messages[document.documentElement.lang].download;
+  document.querySelector('dialog footer')?.prepend(link);
+  document.addEventListener('keydown',event=>{
+    if (event.defaultPrevented || !event.cancelable || event.altKey || event.shiftKey ||
+        event.ctrlKey===event.metaKey || event.key.toLowerCase()!=='s') return;
+    event.preventDefault();
+    if (!event.repeat) link.click();
+  });
+})();
+</script>
+</body>
+</html>
