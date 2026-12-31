@@ -84,7 +84,8 @@ const messages = {
     "errNoActiveSeats": "Keep at least 1 active desk.",
     "errMinOneSeatToast": "At least 1 active desk must remain.",
     "errNoCrypto": "Web Crypto API is unavailable in this browser.",
-    "sampleRoster": "Alex\nMaya\nLiam\nSofia\nNoah\nEmma\nLucas\nChloe\nEthan\nAria"
+    "sampleRoster": "Alex\nMaya\nLiam\nSofia\nNoah\nEmma\nLucas\nChloe\nEthan\nAria",
+    "shareApp": "Share this app"
   },
   "zh-TW": {
     "name": "繁體中文",
@@ -169,7 +170,8 @@ const messages = {
     "errNoActiveSeats": "請至少保留 1 個可用座位。",
     "errMinOneSeatToast": "至少須保留 1 個可用座位。",
     "errNoCrypto": "此瀏覽器不支援 Web Crypto 安全亂數。",
-    "sampleRoster": "陳怡君\n林哲瑋\n張雅婷\n王柏翰\n李佳穎\n黃冠宇\n吳佩珊\n劉承恩\n蔡依潔\n鄭宇軒"
+    "sampleRoster": "陳怡君\n林哲瑋\n張雅婷\n王柏翰\n李佳穎\n黃冠宇\n吳佩珊\n劉承恩\n蔡依潔\n鄭宇軒",
+    "shareApp": "分享這個 App"
   },
   "zh-CN": {
     "name": "简体中文",
@@ -254,7 +256,8 @@ const messages = {
     "errNoActiveSeats": "请至少保留 1 个可用座位。",
     "errMinOneSeatToast": "至少须保留 1 个可用座位。",
     "errNoCrypto": "当前浏览器不支持 Web Crypto 安全随机数。",
-    "sampleRoster": "陈思远\n林嘉欣\n张宇航\n王雨桐\n李子轩\n黄诗涵\n吴俊杰\n刘梦洁\n蔡明轩\n郑欣怡"
+    "sampleRoster": "陈思远\n林嘉欣\n张宇航\n王雨桐\n李子轩\n黄诗涵\n吴俊杰\n刘梦洁\n蔡明轩\n郑欣怡",
+    "shareApp": "分享这个 App"
   },
   "ja": {
     "name": "日本語",
@@ -339,7 +342,8 @@ const messages = {
     "errNoActiveSeats": "有効な座席を1つ以上残してください。",
     "errMinOneSeatToast": "最低1つの有効席が必要です。",
     "errNoCrypto": "このブラウザは Web Crypto API に対応していません。",
-    "sampleRoster": "佐藤陽葵\n鈴木蓮\n高橋結衣\n田中湊\n伊藤葵\n渡辺悠真\n山本凛\n中村朝陽\n小林咲良\n加藤律"
+    "sampleRoster": "佐藤陽葵\n鈴木蓮\n高橋結衣\n田中湊\n伊藤葵\n渡辺悠真\n山本凛\n中村朝陽\n小林咲良\n加藤律",
+    "shareApp": "このアプリを共有"
   },
   "ko": {
     "name": "한국어",
@@ -424,7 +428,8 @@ const messages = {
     "errNoActiveSeats": "최소 1개의 활성 좌석이 필요합니다.",
     "errMinOneSeatToast": "최소 1개의 좌석은 남겨두어야 합니다.",
     "errNoCrypto": "브라우저가 Web Crypto API를 지원하지 않습니다.",
-    "sampleRoster": "김서연\n이도윤\n박지우\n최하준\n정서윤\n강시우\n조민서\n윤예준\n장하은\n임주원"
+    "sampleRoster": "김서연\n이도윤\n박지우\n최하준\n정서윤\n강시우\n조민서\n윤예준\n장하은\n임주원",
+    "shareApp": "이 앱 공유하기"
   },
   "es": {
     "name": "Español",
@@ -509,7 +514,8 @@ const messages = {
     "errNoActiveSeats": "Deja al menos 1 asiento activo.",
     "errMinOneSeatToast": "Debe quedar al menos 1 asiento activo.",
     "errNoCrypto": "Web Crypto API no disponible.",
-    "sampleRoster": "Mateo\nSofía\nLucas\nValentina\nLeo\nMartina\nHugo\nLucía\nDaniel\nCamila"
+    "sampleRoster": "Mateo\nSofía\nLucas\nValentina\nLeo\nMartina\nHugo\nLucía\nDaniel\nCamila",
+    "shareApp": "Compartir esta app"
   },
   "pt": {
     "name": "Português",
@@ -594,7 +600,8 @@ const messages = {
     "errNoActiveSeats": "Mantenha pelo menos 1 lugar ativo.",
     "errMinOneSeatToast": "Pelo menos 1 lugar ativo deve permanecer.",
     "errNoCrypto": "Web Crypto API indisponível.",
-    "sampleRoster": "Lucas\nBeatriz\nGabriel\nMariana\nRafael\nJúlia\nPedro\nAlice\nMiguel\nLaura"
+    "sampleRoster": "Lucas\nBeatriz\nGabriel\nMariana\nRafael\nJúlia\nPedro\nAlice\nMiguel\nLaura",
+    "shareApp": "Compartilhar este app"
   },
   "fr": {
     "name": "Français",
@@ -679,7 +686,8 @@ const messages = {
     "errNoActiveSeats": "Conservez au moins 1 place active.",
     "errMinOneSeatToast": "Au moins 1 place active est requise.",
     "errNoCrypto": "Web Crypto API indisponible.",
-    "sampleRoster": "Léo\nEmma\nGabriel\nJade\nRaphaël\nLouise\nArthur\nAlice\nLouis\nChloé"
+    "sampleRoster": "Léo\nEmma\nGabriel\nJade\nRaphaël\nLouise\nArthur\nAlice\nLouis\nChloé",
+    "shareApp": "Partager cette app"
   },
   "de": {
     "name": "Deutsch",
@@ -764,7 +772,8 @@ const messages = {
     "errNoActiveSeats": "Mindestens 1 aktiver Platz erforderlich.",
     "errMinOneSeatToast": "Mindestens 1 Platz muss aktiv bleiben.",
     "errNoCrypto": "Web Crypto API nicht verfügbar.",
-    "sampleRoster": "Noah\nMia\nMatteo\nEmma\nLeon\nHannah\nPaul\nSofia\nElias\nEmilia"
+    "sampleRoster": "Noah\nMia\nMatteo\nEmma\nLeon\nHannah\nPaul\nSofia\nElias\nEmilia",
+    "shareApp": "Diese App teilen"
   },
   "it": {
     "name": "Italiano",
@@ -849,7 +858,8 @@ const messages = {
     "errNoActiveSeats": "Mantieni almeno 1 posto attivo.",
     "errMinOneSeatToast": "Deve restare almeno 1 posto attivo.",
     "errNoCrypto": "Web Crypto API non disponibile.",
-    "sampleRoster": "Leonardo\nSofia\nFrancesco\nAurora\nTommaso\nGiulia\nEdoardo\nGinevra\nMattia\nAlice"
+    "sampleRoster": "Leonardo\nSofia\nFrancesco\nAurora\nTommaso\nGiulia\nEdoardo\nGinevra\nMattia\nAlice",
+    "shareApp": "Condividi questa app"
   },
   "ru": {
     "name": "Русский",
@@ -934,7 +944,8 @@ const messages = {
     "errNoActiveSeats": "Оставьте хотя бы 1 активное место.",
     "errMinOneSeatToast": "Должно остаться хотя бы 1 место.",
     "errNoCrypto": "Web Crypto API недоступен.",
-    "sampleRoster": "Алексей\nМария\nДмитрий\nАнна\nМаксим\nСофия\nАртём\nВиктория\nИван\nПолина"
+    "sampleRoster": "Алексей\nМария\nДмитрий\nАнна\nМаксим\nСофия\nАртём\nВиктория\nИван\nПолина",
+    "shareApp": "Поделиться приложением"
   },
   "tr": {
     "name": "Türkçe",
@@ -1019,7 +1030,8 @@ const messages = {
     "errNoActiveSeats": "En az 1 aktif koltuk bırakın.",
     "errMinOneSeatToast": "En az 1 aktif koltuk kalmalıdır.",
     "errNoCrypto": "Web Crypto API kullanılamıyor.",
-    "sampleRoster": "Kerem\nZeynep\nMert\nElif\nEmir\nDefne\nCan\nAsya\nEfe\nSelin"
+    "sampleRoster": "Kerem\nZeynep\nMert\nElif\nEmir\nDefne\nCan\nAsya\nEfe\nSelin",
+    "shareApp": "Bu uygulamayı paylaş"
   },
   "ar": {
     "name": "العربية",
@@ -1104,7 +1116,8 @@ const messages = {
     "errNoActiveSeats": "أبقِ مقعدًا نشطًا واحدًا على الأقل.",
     "errMinOneSeatToast": "يجب الإبقاء على مقعد نشط واحد على الأقل.",
     "errNoCrypto": "واجهة Web Crypto غير متوفرة.",
-    "sampleRoster": "أحمد\nسارة\nعمر\nليلى\nيوسف\nنور\nكريم\nمريم\nطارق\nهنا"
+    "sampleRoster": "أحمد\nسارة\nعمر\nليلى\nيوسف\nنور\nكريم\nمريم\nطارق\nهنا",
+    "shareApp": "شارك هذا التطبيق"
   },
   "hi": {
     "name": "हिन्दी",
@@ -1189,7 +1202,8 @@ const messages = {
     "errNoActiveSeats": "कम से कम 1 सक्रिय सीट रखें।",
     "errMinOneSeatToast": "कम से कम 1 सक्रिय सीट आवश्यक है।",
     "errNoCrypto": "Web Crypto API उपलब्ध नहीं है।",
-    "sampleRoster": "आरव\nअनन्या\nविहान\nदिया\nआदित्य\nकाव्या\nरोहन\nमीरा\nकबीर\nइशिता"
+    "sampleRoster": "आरव\nअनन्या\nविहान\nदिया\nआदित्य\nकाव्या\nरोहन\nमीरा\nकबीर\nइशिता",
+    "shareApp": "यह ऐप शेयर करें"
   },
   "bn": {
     "name": "বাংলা",
@@ -1274,7 +1288,8 @@ const messages = {
     "errNoActiveSeats": "অন্তত ১টি সক্রিয় আসন রাখুন।",
     "errMinOneSeatToast": "অন্তত ১টি সক্রিয় আসন থাকতে হবে।",
     "errNoCrypto": "Web Crypto API উপলব্ধ নয়।",
-    "sampleRoster": "আরিফ\nনুসরাত\nতানভীর\nসাদিয়া\nরাফি\nমিথিলা\nফারহান\nতাসনিম\nনাবিল\nরাইসা"
+    "sampleRoster": "আরিফ\nনুসরাত\nতানভীর\nসাদিয়া\nরাফি\nমিথিলা\nফারহান\nতাসনিম\nনাবিল\nরাইসা",
+    "shareApp": "এই অ্যাপটি শেয়ার করুন"
   },
   "id": {
     "name": "Bahasa Indonesia",
@@ -1359,7 +1374,8 @@ const messages = {
     "errNoActiveSeats": "Sisakan minimal 1 kursi aktif.",
     "errMinOneSeatToast": "Minimal 1 kursi aktif harus tersisa.",
     "errNoCrypto": "Web Crypto API tidak tersedia.",
-    "sampleRoster": "Budi\nSari\nRizky\nNadia\nDimas\nPutri\nFajar\nAlya\nRaka\nCitra"
+    "sampleRoster": "Budi\nSari\nRizky\nNadia\nDimas\nPutri\nFajar\nAlya\nRaka\nCitra",
+    "shareApp": "Bagikan aplikasi ini"
   },
   "vi": {
     "name": "Tiếng Việt",
@@ -1444,7 +1460,8 @@ const messages = {
     "errNoActiveSeats": "Hãy giữ ít nhất 1 ghế hoạt động.",
     "errMinOneSeatToast": "Phải giữ lại ít nhất 1 ghế hoạt động.",
     "errNoCrypto": "Trình duyệt không hỗ trợ Web Crypto API.",
-    "sampleRoster": "Minh\nLan\nHùng\nThảo\nTuấn\nNgọc\nNam\nLinh\nĐức\nHà"
+    "sampleRoster": "Minh\nLan\nHùng\nThảo\nTuấn\nNgọc\nNam\nLinh\nĐức\nHà",
+    "shareApp": "Chia sẻ ứng dụng này"
   },
   "th": {
     "name": "ไทย",
@@ -1529,7 +1546,8 @@ const messages = {
     "errNoActiveSeats": "ต้องเหลือที่นั่งใช้งานอย่างน้อย 1 ที่",
     "errMinOneSeatToast": "ต้องมีที่นั่งที่ใช้งานได้อย่างน้อย 1 ที่",
     "errNoCrypto": "เบราว์เซอร์ไม่รองรับ Web Crypto API",
-    "sampleRoster": "นนท์\nมายด์\nภูมิ\nแพรว\nต้น\nฟ้า\nกันต์\nพลอย\nเจ\nออม"
+    "sampleRoster": "นนท์\nมายด์\nภูมิ\nแพรว\nต้น\nฟ้า\nกันต์\nพลอย\nเจ\nออม",
+    "shareApp": "แชร์แอปนี้"
   }
 };
 
